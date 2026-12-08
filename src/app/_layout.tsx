@@ -3,6 +3,7 @@ import '../global.css'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Tabs } from 'expo-router/js-tabs'
 import { AppProviders } from '@/features/core/data-access/app-providers'
+import { usePushRegistration } from '@/features/push/data-access/use-push-registration'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 
 export default function Layout() {
@@ -15,6 +16,7 @@ export default function Layout() {
 
 function AppTabs() {
   const { backgroundColor, isDark, mutedColor, tintColor } = useTheme()
+  usePushRegistration()
 
   return (
     <Tabs

@@ -8,8 +8,9 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
-      "package": "com.anonymous.long_tail_seeker",
-      "predictiveBackGestureEnabled": false
+      "package": "com.redwing381.exitalarm",
+      "predictiveBackGestureEnabled": false,
+      "googleServicesFile": "./google-services.json"
     },
     "experiments": {
       "reactCompiler": true,
@@ -19,7 +20,7 @@
     "ios": {
       "icon": "./assets/expo.icon"
     },
-    "name": "Long Tail Seeker",
+    "name": "Exit Alarm",
     "orientation": "portrait",
     "plugins": [
       [
@@ -41,7 +42,13 @@
         }
       ],
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "color": "#208AEF"
+        }
+      ]
     ],
     "scheme": "long-tail-seeker",
     "slug": "long-tail-seeker",

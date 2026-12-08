@@ -26,6 +26,9 @@ Read the relevant PRD section before touching a module.
 - Wallet endpoints (balances, pnl, trades, transfers) support Solana since 2026-12-01. Native SOL transfers aren't supported.
 - Token info has `developer_address`, `developer_holding_percentage`, `mint_authority`, `freeze_authority`. `is_honeypot` may be `"unknown"`. The megafilter's `no_honeypot` doesn't work on Solana.
 - WebSocket `wss://stream.coingecko.com/v1` (beta). `OnchainTrade` includes `tx_from_address` (since 2026-11-18).
+- **Verified with the hackathon key (2026-12-08):** plan shows 500 req/min and 500k credits a month. The WebSocket works. Solana `OnchainTrade` messages use short keys: `txf` (sender), `ty` (`b`/`s`), `vo` (USD), `tx`, `pa`. Node's built-in `WebSocket` can't set headers, so pass the key as `?x_cg_pro_api_key=` and never log the URL.
+- `liquidity_events` only covers **PumpSwap and Meteora DAMM v2** pools on Solana; other DEXes return 400. Bots add and remove about $1, so always use `volume_in_usd_greater_than`. Real rugs show up within seconds of pool creation (`backend/scripts/find-rugs.ts`).
+- `top_holders` includes the pool itself with `label: "LP"`. Token info returns `mint_authority: "no"` as a string, not null.
 - Webhooks are **not** part of hackathon access.
 - Attribution: "Data provided by CoinGecko" / "On-chain data provided by GeckoTerminal", linked.
 - The template's `.skr` and Genesis Token lookups always read mainnet through the public RPC.
@@ -47,16 +50,21 @@ Read the relevant PRD section before touching a module.
 
 ## Verified patterns (only code seen working)
 - MWA connect, devnet balance and Sign Message work against Fake Wallet (2026-12-07). Screenshots are in `docs/screenshots/`.
+- FCM push end to end (2026-12-08): the app's `usePushRegistration` logs the device token in dev; `cd backend && npm run push:test -- <token>` delivers to the `exit-alerts` channel. Auth uses the `JWT` client from google-auth-library (the `keyFile` and `credentials` options are deprecated).
 
 ## Error → fix log
 | Error / symptom | Cause | Fix |
 |---|---|---|
 | `adb install`: "Can't find service: package" | The emulator's system_server died from Mac memory pressure during the Gradle build | `./gradlew --stop`, then `adb emu kill`, then cold-boot with `-no-snapshot-load` |
 | `brew install --cask zulu@17` fails asking for sudo | The cask needs a password | Use the `brew install openjdk@17` formula |
+| FCM `SERVICE_NOT_AVAILABLE`, no push token | The app started before Google Play services was ready after a cold emulator boot | Force-stop the app and relaunch it a minute after boot |
+| "System UI isn't responding" on the emulator | Mac memory pressure | Tap Wait. Keep Gradle off while the emulator runs |
 
 ## Decided: do not revisit
 - The idea is Exit Alarm, chosen over a receipt-to-stocks app and a "check from anywhere" app (2026-12-08). "Check from anywhere" is stretch goal 1.
 - Push uses FCM directly, not the Expo push service.
+- Hosting is Railway, Hobby plan (2026-12-08). Secrets go in Railway's variables, never in the repo.
+- The backend is plain Node 26 running `.ts` files directly (type stripping, `--env-file`). There's no build step, so only erasable TypeScript is allowed: no enums and no constructor parameter properties.
 
 ## Conventions
 - One logical change per commit. Judges read the history. Messages are imperative.

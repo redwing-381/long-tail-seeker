@@ -100,9 +100,9 @@ Seeker / Android (Expo app, src/)            Backend (backend/, Node + TypeScrip
 | Import holdings | `GET /onchain/wallets/{address}/balances` | Solana support added 2026-12-01. Top 50 holdings. |
 | Risk profile | `GET /onchain/networks/solana/tokens/{address}/info` | `developer_address`, `developer_holding_percentage`, `mint_authority`, `freeze_authority`, `holders.distribution_percentage`, `gt_score` |
 | Main pools | `GET /onchain/networks/solana/tokens/{address}?include=top_pools` | Picks which pools to watch |
-| Top holders | `GET /onchain/networks/solana/tokens/{address}/top_holders` | Max 40 on Solana. Stretch rule R3. |
-| Live trades | WebSocket `OnchainTrade` (`wss://stream.coingecko.com/v1`) | `tx_from_address` per trade. **VERIFY** field names, sell/buy flag and hackathon-key access. |
-| Liquidity changes | `GET /onchain/networks/solana/pools/{pool}/liquidity_events` | Polled, because there's no stream. **VERIFY** fields. |
+| Top holders | `GET /onchain/networks/solana/tokens/{address}/top_holders` | Max 40 on Solana. Rule R3. The pool itself appears as a holder with `label: "LP"`; skip labelled holders. |
+| Live trades | WebSocket `OnchainTrade` (`wss://stream.coingecko.com/v1`) | **Verified 2026-12-08** with the hackathon key: short keys `txf` (sender), `ty` (`b`/`s`), `vo` (USD), `to` (base amount), `tx`, `pa`, `t`. 145/145 Solana trades carried `txf`. Auth via `?x_cg_pro_api_key=`. 10 sockets, 100 pools per channel per socket, 0.1 credit per message. |
+| Liquidity changes | `GET /onchain/networks/solana/pools/{pool}/liquidity_events` | Polled, because there's no stream. **Verified 2026-12-08:** `kind` add/remove, `volume_in_usd`, `base_token_amount`, `tx_from_address`, `tx_hash`, `block_timestamp`; filter with `kind=remove&volume_in_usd_greater_than=`. **Only PumpSwap and Meteora DAMM v2 pools on Solana** (others return 400); history from May 2026. Bots add and remove ~$1, so always filter by size. |
 | Pool reserve | WebSocket `OnchainPoolStats`, or `GET .../pools/{pool}` | Backup signal for R2 |
 | Price and impact | `GET /onchain/simple/networks/solana/token_price/{addresses}` | Shows USD values |
 | Replay | `GET .../pools/{pool}/trades/range`, `liquidity_events` | Analyst+ |
@@ -139,7 +139,8 @@ Incident  = Alert minus the user-specific fields
   - Fires on a trade on a watched pool where `tx_from_address == developer_address` and the trade is a sell.
   - Warn at ≥ 10% of the developer's holdings, or ≥ $5k. Critical at ≥ 50%.
 - **R2 LP_REMOVE:**
-  - Fires on a removal in `liquidity_events` of ≥ 25% of the pool's reserve (warn) or ≥ 60% (critical).
+  - Fires on a removal in `liquidity_events` of ≥ 25% of the pool's reserve (warn) or ≥ 60% (critical). Reserve before = current reserve + removed amount.
+  - `liquidity_events` covers only PumpSwap and Meteora DAMM v2 pools. Pools on other DEXes (Raydium, Orca, Meteora DLMM) use the backup signal only, and the UI says so.
   - **Backup:** the pool reserve dropping ≥ 40% within 5 minutes (`OnchainPoolStats`).
 - **R3 WHALE_DUMP (MVP; promoted on 2026-12-08, see the pre-spike finding below):** a top-10 holder (from `top_holders`) sells ≥ 50% of their balance within 10 minutes. Matched on `tx_from_address` like R1.
 - **Static warnings at watch time:** mint authority live, freeze authority live, developer holding > 20%, top 10 holders > 50%, **developer already sold out** (launchpad token with developer holding 0%).
@@ -173,7 +174,7 @@ Incident  = Alert minus the user-specific fields
 | Expo template `expo-kit-wallet` | Official template; MWA, SIWS, `.skr` and Genesis badge already built in | 2026-12-07 |
 | Push via FCM directly (`getDevicePushTokenAsync` + firebase-admin), not Expo's push service | Avoids an Expo account. Firebase is needed either way. | 2026-12-08 |
 | SQLite, single backend instance | Hackathon scale | 2026-12-08 |
-| Hosting | **Open:** Fly.io, Railway or Render (needs your account). It must hold a long-lived WebSocket. | — |
+| Hosting: Railway, Hobby plan (always-on, volume for SQLite) | Holds the long-lived WebSocket without sleeping; deploys from the GitHub repo | 2026-12-08 |
 
 ## 11. Scope
 - **MVP (must work in the demo):** F1, F2 with R1, R2 and R3, F3 (quote, sign, submit), F4 replay, attribution, README, APK.
@@ -188,7 +189,7 @@ Incident  = Alert minus the user-specific fields
 | Sync | When | Done when |
 |---|---|---|
 | S0 | Mon 8 Dec, night | PRD and PRIZES written. You submit the API key form and create the Firebase project. |
-| S1 go/no-go | Tue 9 Dec, 20:00 | **Spike passes:** WebSocket trades with `tx_from_address` arrive for a live Solana pool; `liquidity_events` returns removals for a known past rug; an FCM push reaches the emulator. Interfaces locked. |
+| S1 go/no-go | Tue 9 Dec, 20:00 | ✅ **Passed Mon 8 Dec** (all three checks; see `docs/PROGRESS.md` session 3). **Spike passes:** WebSocket trades with `tx_from_address` arrive for a live Solana pool; `liquidity_events` returns removals for a known past rug; an FCM push reaches the emulator. Interfaces locked. |
 | S2 | Thu 11 Dec, 20:00 | Backend: auth, watch, detector R1+R2, alerts, push, replay, with tests. App screens built against mocks. |
 | S3 | Fri 12 Dec, 22:00 | End to end on the emulator: connect, watch, replay, push, incident, exit quote, sign. Backend hosted. |
 | S4 | Sat 13 Dec, 22:00 | Real mainnet exit tested with a small amount. Polish, attribution, Seeker extras. Stretch 1 if ahead. |
@@ -198,10 +199,10 @@ Incident  = Alert minus the user-specific fields
 ## 13. Risks and fallbacks (decided now; blocked for more than 30 minutes means take the fallback)
 | Risk | Check (spike) | Fallback |
 |---|---|---|
-| The hackathon key doesn't get the WebSocket, or `tx_from_address` is missing | Subscribe `OnchainTrade` on a busy pool | Poll `GET /pools/{pool}/trades` every 10 s (500 calls/min allows about 50 pools) |
+| The hackathon key doesn't get the WebSocket, or `tx_from_address` is missing | Subscribe `OnchainTrade` on a busy pool. ✅ Passed 2026-12-08 | Poll `GET /pools/{pool}/trades` every 10 s (500 calls/min allows about 50 pools) |
 | `developer_address` is missing for most tokens | Sample 20 tokens from a real wallet | R1 only where it's known; R2 everywhere; the UI is honest about coverage |
-| `liquidity_events` lacks a usable remove amount | Call it for a known past rug | Pool reserve drop from `OnchainPoolStats` or pool snapshots |
-| FCM setup is blocked | Send a test push | Local notifications from the app while it runs (polling `/v1/alerts`), shown as a limitation |
+| `liquidity_events` lacks a usable remove amount | Call it for a known past rug. ✅ Passed 2026-12-08 (amount, sender, tx present; PumpSwap/Meteora DAMM v2 only) | Pool reserve drop from `OnchainPoolStats` or pool snapshots |
+| FCM setup is blocked | Send a test push. ✅ Passed 2026-12-08 | Local notifications from the app while it runs (polling `/v1/alerts`), shown as a limitation |
 | Exit can't be tested with real funds | — | Show the quote and sign; submit on mainnet only with a tiny amount; label it in the video |
 | 8 GB Mac runs out of memory (crashed before) | — | Never run a Gradle build and the emulator at the same time; `./gradlew --stop` after builds |
 
@@ -218,7 +219,7 @@ Incident  = Alert minus the user-specific fields
 | 2:45 | Close: "An alarm belongs in your pocket." | Story |
 
 ## 15. Things you need to do (accounts and credentials)
-- [ ] Fill in the CoinGecko hackathon access form (deadline 12 Dec, 23:59 UTC) and send me a message when the key email arrives. **Never paste the key into chat:** put it in `backend/.env` yourself.
-- [ ] Create a Firebase project and add an Android app with package name (to be decided; see below). Download `google-services.json`, plus a service-account key for the backend (kept in `backend/`, git-ignored).
-- [ ] Pick a hosting account (Fly.io, Railway or Render).
-- [ ] Decide the final app name and Android package (currently `com.anonymous.long_tail_seeker`). Firebase needs it.
+- [x] Fill in the CoinGecko hackathon access form (deadline 12 Dec, 23:59 UTC) and send me a message when the key email arrives. **Never paste the key into chat:** put it in `backend/.env` yourself.
+- [x] Create a Firebase project and add an Android app with package name (to be decided; see below). Download `google-services.json`, plus a service-account key for the backend (kept in `backend/`, git-ignored).
+- [x] Hosting account: Railway, Hobby plan (2026-12-08).
+- [x] App name **Exit Alarm**, Android package **`com.redwing381.exitalarm`** (decided 2026-12-08).

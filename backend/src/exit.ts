@@ -1,0 +1,91 @@
+// Exit swaps through Jupiter Swap API V2 (/order then /execute). The app shows the
+// quote, the user signs with their wallet, and only then do we submit (PRD rule 2).
+// Works keyless at 0.5 RPS; set JUPITER_API_KEY for more.
+
+const BASE = 'https://api.jup.ag/swap/v2'
+
+export const OUT_MINTS = {
+  USDC: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+  SOL: 'So11111111111111111111111111111111111111112',
+} as const
+
+function headers(): Record<string, string> {
+  const h: Record<string, string> = { accept: 'application/json', 'content-type': 'application/json' }
+  if (process.env.JUPITER_API_KEY) h['x-api-key'] = process.env.JUPITER_API_KEY
+  return h
+}
+
+export type ExitQuote = {
+  inputMint: string
+  outputMint: string
+  inAmount: string
+  outAmount: string
+  inUsdValue: number | null
+  outUsdValue: number | null
+  priceImpact: number | null // percent
+  slippageBps: number | null
+  route: string[]
+  router: string | null
+  requestId: string
+  expireAt: string | null
+}
+
+export type ExitErrorCode = 'NO_ROUTE' | 'INSUFFICIENT_FUNDS' | 'UPSTREAM'
+
+export class ExitError extends Error {
+  readonly code: ExitErrorCode
+  constructor(code: ExitErrorCode, message: string) {
+    super(message)
+    this.code = code
+  }
+}
+
+// amount is in the token's smallest unit (raw), as a string.
+export async function exitQuote(opts: { mint: string; amount: string; outMint: string; taker: string }): Promise<{ quote: ExitQuote; swapTx: string }> {
+  const url = new URL(`${BASE}/order`)
+  url.searchParams.set('inputMint', opts.mint)
+  url.searchParams.set('outputMint', opts.outMint)
+  url.searchParams.set('amount', opts.amount)
+  url.searchParams.set('taker', opts.taker)
+  const res = await fetch(url, { headers: headers() })
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+  if (!res.ok || body.errorCode || body.error) {
+    const message = String(body.errorMessage ?? body.error ?? `Jupiter ${res.status}`)
+    const code: ExitErrorCode = /insufficient/i.test(message) ? 'INSUFFICIENT_FUNDS' : /route|liquidity|no.*found/i.test(message) ? 'NO_ROUTE' : 'UPSTREAM'
+    throw new ExitError(code, message)
+  }
+  if (typeof body.transaction !== 'string' || !body.transaction) throw new ExitError('NO_ROUTE', 'No exit route for this token right now')
+  const plan = Array.isArray(body.routePlan) ? (body.routePlan as { swapInfo?: { label?: string } }[]) : []
+  return {
+    swapTx: body.transaction,
+    quote: {
+      inputMint: String(body.inputMint ?? opts.mint),
+      outputMint: String(body.outputMint ?? opts.outMint),
+      inAmount: String(body.inAmount),
+      outAmount: String(body.outAmount),
+      inUsdValue: num(body.inUsdValue),
+      outUsdValue: num(body.outUsdValue),
+      priceImpact: num(body.priceImpact),
+      slippageBps: num(body.slippageBps),
+      route: plan.map((p) => p.swapInfo?.label ?? '?'),
+      router: typeof body.router === 'string' ? body.router : typeof body.swapType === 'string' ? body.swapType : null,
+      requestId: String(body.requestId),
+      expireAt: typeof body.expireAt === 'string' ? body.expireAt : null,
+    },
+  }
+}
+
+export async function exitExecute(opts: { signedTransaction: string; requestId: string }) {
+  const res = await fetch(`${BASE}/execute`, { method: 'POST', headers: headers(), body: JSON.stringify(opts) })
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+  if (!res.ok) throw new ExitError('UPSTREAM', String(body.error ?? body.errorMessage ?? `Jupiter ${res.status}`))
+  return {
+    status: String(body.status ?? 'Unknown'),
+    signature: typeof body.signature === 'string' ? body.signature : null,
+    error: typeof body.error === 'string' ? body.error : null,
+    inputAmountResult: body.inputAmountResult ?? null,
+    outputAmountResult: body.outputAmountResult ?? null,
+  }
+}
+
+const num = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null)

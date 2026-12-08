@@ -1,0 +1,225 @@
+// HTTP API (PRD §8). Every route except health, the SIWS handshake and the
+// scenario list needs a session from a verified Sign-In with Solana.
+import { createServer } from 'node:http'
+import type { Dispatch } from './alerts.ts'
+import { isSolanaAddress } from './base58.ts'
+import { CoinGeckoError } from './coingecko.ts'
+import { config } from './config.ts'
+import type { DB } from './db.ts'
+import { ExitError, exitExecute, exitQuote } from './exit.ts'
+import { HttpError, Router, obj, rateLimiter, readJson, send, str, type Ctx } from './http.ts'
+import { getRun, listScenarios, startReplay } from './replay.ts'
+import { checkSiws } from './siws.ts'
+import * as store from './store.ts'
+import { addToken, importWallet, removeToken, riskForMint, watchList } from './tokens.ts'
+
+export const SIWS_STATEMENT = 'Sign in to Exit Alarm to get alerts for the tokens in this wallet.'
+
+export type AppDeps = {
+  db: DB
+  dispatch: Dispatch
+  onWatchesChanged?: () => void
+  status?: () => unknown
+}
+
+const b64 = (s: string, field: string): Uint8Array => {
+  const buf = Buffer.from(s, 'base64')
+  if (buf.length === 0) throw new HttpError(400, `"${field}" must be base64`)
+  return new Uint8Array(buf)
+}
+const mintParam = (m: string) => {
+  if (!isSolanaAddress(m)) throw new HttpError(400, 'Not a Solana token address')
+  return m
+}
+
+export function buildRouter(deps: AppDeps): Router {
+  const { db } = deps
+  const changed = () => deps.onWatchesChanged?.()
+  const r = new Router()
+
+  r.add('GET', '/health', () => ({ ok: true, watcher: deps.status?.() ?? null }))
+
+  // ---- auth ----
+  r.add('POST', '/v1/auth/siws/challenge', () => ({
+    nonce: store.issueNonce(db),
+    message: SIWS_STATEMENT,
+    domain: config.siwsDomain,
+  }))
+
+  r.add('POST', '/v1/auth/siws/verify', (ctx) => {
+    const b = obj(ctx.body)
+    const address = str(b, 'address', 64)
+    if (!isSolanaAddress(address)) throw new HttpError(400, 'Not a Solana address')
+    const check = checkSiws({
+      address,
+      signedMessage: b64(str(b, 'signedMessage', 8192), 'signedMessage'),
+      signature: b64(str(b, 'signature', 256), 'signature'),
+      expectedDomain: config.siwsDomain,
+      now: new Date(),
+    })
+    if (!check.ok) throw new HttpError(401, check.reason)
+    if (!check.fields.nonce || !store.consumeNonce(db, check.fields.nonce, config.nonceTtlSeconds)) {
+      throw new HttpError(401, 'Sign-in nonce is unknown, used or expired. Start sign-in again.')
+    }
+    const s = store.createSession(db, address, config.sessionDays)
+    return { session: s.token, address, expiresAt: new Date(s.expiresAt).toISOString() }
+  })
+
+  // ---- devices ----
+  r.add(
+    'POST',
+    '/v1/devices',
+    (ctx) => {
+      const b = obj(ctx.body)
+      const platform = str(b, 'platform', 16)
+      if (platform !== 'android') throw new HttpError(400, 'Only android is supported')
+      store.upsertDevice(db, ctx.address!, str(b, 'pushToken', 512), platform)
+      return { ok: true }
+    },
+    { auth: true },
+  )
+
+  // ---- watch list ----
+  r.add(
+    'POST',
+    '/v1/watch',
+    async (ctx) => {
+      const wallet = str(obj(ctx.body), 'wallet', 64)
+      // Rule 3: only the wallet proven with SIWS.
+      if (wallet !== ctx.address) throw new HttpError(403, 'You can only watch the wallet you signed in with')
+      const res = await importWallet(db, wallet)
+      changed()
+      return res
+    },
+    { auth: true },
+  )
+  r.add('GET', '/v1/watch', async (ctx) => ({ tokens: await watchList(db, ctx.address!) }), { auth: true })
+  r.add(
+    'POST',
+    '/v1/watch/tokens',
+    async (ctx) => {
+      const token = await addToken(db, ctx.address!, mintParam(str(obj(ctx.body), 'mint', 64)))
+      changed()
+      return { token }
+    },
+    { auth: true },
+  )
+  r.add(
+    'DELETE',
+    '/v1/watch/tokens/:mint',
+    async (ctx) => {
+      await removeToken(db, ctx.address!, mintParam(ctx.params.mint))
+      changed()
+      return { ok: true }
+    },
+    { auth: true },
+  )
+
+  // ---- tokens and alerts ----
+  r.add(
+    'GET',
+    '/v1/tokens/:mint',
+    async (ctx) => {
+      const mint = mintParam(ctx.params.mint)
+      const risk = await riskForMint(db, mint)
+      return { ...risk, events: store.incidentsForMint(db, mint) }
+    },
+    { auth: true },
+  )
+  r.add(
+    'GET',
+    '/v1/alerts',
+    (ctx) => {
+      const c = ctx.url.searchParams.get('cursor')
+      const cursor = c && /^\d+$/.test(c) ? Number(c) : null
+      return store.alertsFor(db, ctx.address!, cursor)
+    },
+    { auth: true },
+  )
+
+  // ---- exit ----
+  r.add(
+    'POST',
+    '/v1/exit/quote',
+    async (ctx) => {
+      const b = obj(ctx.body)
+      const amount = str(b, 'amount', 40)
+      if (!/^\d+$/.test(amount) || amount === '0') throw new HttpError(400, '"amount" must be a positive integer in base units')
+      const outMint = mintParam(str(b, 'outMint', 64))
+      return await exitQuote({ mint: mintParam(str(b, 'mint', 64)), amount, outMint, taker: ctx.address! })
+    },
+    { auth: true },
+  )
+  r.add(
+    'POST',
+    '/v1/exit/execute',
+    async (ctx) => {
+      const b = obj(ctx.body)
+      return await exitExecute({ signedTransaction: str(b, 'signedTransaction', 4096), requestId: str(b, 'requestId', 256) })
+    },
+    { auth: true },
+  )
+
+  // ---- demo replay ----
+  r.add('GET', '/v1/demo/scenarios', () => ({ scenarios: listScenarios() }))
+  r.add(
+    'POST',
+    '/v1/demo/replay',
+    (ctx) => {
+      const b = obj(ctx.body)
+      try {
+        const run = startReplay(deps.dispatch, str(b, 'scenarioId', 100), ctx.address!)
+        return { runId: run.id }
+      } catch (e) {
+        throw new HttpError(400, e instanceof Error ? e.message : 'Bad scenario')
+      }
+    },
+    { auth: true },
+  )
+  r.add(
+    'GET',
+    '/v1/demo/runs/:id',
+    (ctx) => {
+      const run = getRun(ctx.params.id, ctx.address!)
+      if (!run) throw new HttpError(404, 'Run not found')
+      return run
+    },
+    { auth: true },
+  )
+
+  return r
+}
+
+export function createApp(deps: AppDeps) {
+  const router = buildRouter(deps)
+  const allow = rateLimiter(config.rateLimitPerMinute)
+
+  return createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    try {
+      const m = router.match(req.method ?? 'GET', url.pathname)
+      if (!m) throw new HttpError(404, 'Not found')
+      const ctx: Ctx = { req, url, params: m.params, body: await readJson(req), address: null, token: null }
+      if (m.route.auth) {
+        const auth = req.headers.authorization ?? ''
+        const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
+        const address = token ? store.sessionAddress(deps.db, token) : null
+        if (!address) throw new HttpError(401, 'Sign in first')
+        if (!allow(token)) throw new HttpError(429, 'Too many requests, slow down')
+        ctx.address = address
+        ctx.token = token
+      }
+      send(res, 200, (await m.route.handler(ctx)) ?? { ok: true })
+    } catch (e) {
+      if (e instanceof HttpError) return send(res, e.status, { error: e.message })
+      if (e instanceof ExitError) return send(res, e.code === 'UPSTREAM' ? 502 : 422, { error: e.message, code: e.code })
+      if (e instanceof CoinGeckoError) {
+        // Never echo upstream bodies verbatim; they can include request details.
+        const status = e.status === 404 ? 404 : e.status === 429 ? 503 : 502
+        return send(res, status, { error: e.status === 404 ? 'Token not found on GeckoTerminal' : 'Market data is unavailable right now' })
+      }
+      console.error('[http] unexpected error', e)
+      send(res, 500, { error: 'Something went wrong' })
+    }
+  })
+}

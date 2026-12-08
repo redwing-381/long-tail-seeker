@@ -13,7 +13,10 @@
     "find:rugs": "node --env-file=.env scripts/find-rugs.ts",
     "test": "node --test test/",
     "start": "node --env-file-if-exists=.env src/main.ts",
-    "dev": "node --env-file=.env --watch src/main.ts"
+    "dev": "node --env-file=.env --watch src/main.ts",
+    "dry-run": "node --env-file=.env scripts/dry-run.ts",
+    "find:scenarios": "node --env-file=.env scripts/find-scenarios.ts",
+    "e2e": "node scripts/e2e-local.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

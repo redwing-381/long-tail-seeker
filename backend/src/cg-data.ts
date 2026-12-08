@@ -156,7 +156,9 @@ export async function tradesInRange(pool: string, from: string, to: string, maxP
   const out: RawTrade[] = []
   let cursor: string | undefined
   for (let page = 0; page < maxPages; page++) {
-    const res = await cg<R>(`/onchain/networks/${NET}/pools/${pool}/trades/range`, { from, to, per_page: 300, cursor })
+    // The endpoint wants UNIX seconds or minute-precision ISO; send seconds.
+    const sec = (iso: string) => Math.floor(Date.parse(iso) / 1000)
+    const res = await cg<R>(`/onchain/networks/${NET}/pools/${pool}/trades/range`, { from: sec(from), to: sec(to), per_page: 300, cursor })
     for (const t of res.data) {
       const a = t.attributes
       const side = a.kind === 'sell' ? 'sell' : 'buy'

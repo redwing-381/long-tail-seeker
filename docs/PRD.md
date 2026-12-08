@@ -90,8 +90,8 @@ Seeker / Android (Expo app, src/)            Backend (backend/, Node + TypeScrip
                                              └───────────────────────────────────────┘
 ```
 - The CoinGecko key exists **only** in `backend/.env`. The app never calls CoinGecko directly.
-- The store is SQLite (`better-sqlite3`). It's enough for one instance during the hackathon.
-- Hosting is to be decided (§10). In development the backend runs on the Mac, reached through `adb reverse`.
+- The store is SQLite (Node's built-in `node:sqlite`). It's enough for one instance during the hackathon.
+- Hosting is Railway (§10). In development the backend runs on the Mac (port 8787), reached through `adb reverse`.
 
 ## 7. Sponsor layers
 ### 7.1 CoinGecko API (the core: without it there's no product)
@@ -114,24 +114,37 @@ Seeker / Android (Expo app, src/)            Backend (backend/, Node + TypeScrip
 - Seeker extras that come with the template: the `.skr` domain and the Seeker Genesis Token "verified" badge.
 
 ## 8. Interfaces (locked after the spike; the app builds against mocks of these)
+Base URL: the backend (Railway in production, `adb reverse tcp:8787 tcp:8787` in development). JSON everywhere. `(auth)` means `Authorization: Bearer <session>`. Errors are `{ error, code? }` with a 4xx/5xx status.
 ```
-POST /v1/auth/siws/challenge   → { nonce, message }
-POST /v1/auth/siws/verify      { address, signedMessage, signature } → { session }
-POST /v1/devices               { pushToken, platform: "android" }        (auth)
-POST /v1/watch                 { wallet }  → { tokens: TokenRisk[] }      (auth; imports balances)
-GET  /v1/watch                 → { tokens: TokenRisk[] }                 (auth)
-GET  /v1/tokens/:mint          → TokenRisk & { events: Incident[] }
-GET  /v1/alerts?cursor=        → { alerts: Alert[], next }               (auth)
-POST /v1/exit/quote            { mint, amount, outMint } → { quote, swapTx (base64) }   (auth)
-POST /v1/demo/replay           { scenarioId } → { runId }                (auth)
+GET  /health                    → { ok, watcher }
+POST /v1/auth/siws/challenge    → { nonce, message, domain }        message = SIWS statement; domain = SIWS domain
+POST /v1/auth/siws/verify       { address, signedMessage, signature }  (both base64) → { session, address, expiresAt }
+POST /v1/devices                { pushToken, platform: "android" }          (auth)
+POST /v1/watch                  { wallet } → { tokens: TokenRisk[], skipped }  (auth; wallet must be the signed-in one; imports balances)
+GET  /v1/watch                  → { tokens: TokenRisk[] }                   (auth)
+POST /v1/watch/tokens           { mint } → { token: TokenRisk }             (auth; add by address, e.g. empty wallet)
+DELETE /v1/watch/tokens/:mint   → { ok }                                    (auth)
+GET  /v1/tokens/:mint           → TokenRisk & { events: Incident[] }        (auth)
+GET  /v1/alerts?cursor=         → { alerts: Alert[], next }                 (auth; newest first)
+POST /v1/exit/quote             { mint, amount, outMint } → { quote: ExitQuote, swapTx }   (auth; amount in base units; swapTx base64, unsigned)
+POST /v1/exit/execute           { signedTransaction, requestId } → { status, signature, error }   (auth)
+GET  /v1/demo/scenarios         → { scenarios: { id, title, summary, mint, pool, from, to }[] }
+POST /v1/demo/replay            { scenarioId } → { runId }                  (auth)
+GET  /v1/demo/runs/:id          → { status, events, processed, incidents }  (auth)
 
 TokenRisk { mint, symbol, name, imageUrl, priceUsd, valueUsd, devAddress?, devHoldingPct?,
             mintAuthorityLive?, freezeAuthorityLive?, top10Pct?, liquidityUsd, pools: string[],
-            riskLevel: "low"|"medium"|"high", riskReasons: string[] }
-Alert     { id, mint, symbol, rule: "DEV_SELL"|"LP_REMOVE"|"WHALE_DUMP", severity: "warn"|"critical",
-            title, body, amountUsd?, pct?, txSignature, at, replay: boolean }
-Incident  = Alert minus the user-specific fields
+            riskLevel: "low"|"medium"|"high", riskReasons: string[],
+            coverage: { devSell, lpRemove, whaleDump }, source }
+Alert     { id, mint, symbol, pool, rule: "DEV_SELL"|"LP_REMOVE"|"WHALE_DUMP", severity: "warn"|"critical",
+            title, body, amountUsd?, pct?, txSignature, at, replay: boolean, source }
+Incident  = Alert (same shape; Alert is an Incident on a token you watch, or your own replay)
+ExitQuote { inputMint, outputMint, inAmount, outAmount, inUsdValue, outUsdValue, priceImpact, slippageBps,
+            route: string[], router, requestId, expireAt }
+Push data { incidentId, mint, rule, replay: "true"|"false" }   on channel "exit-alerts"
 ```
+- Exit errors: `422 { code: "NO_ROUTE" | "INSUFFICIENT_FUNDS" }`, `502 { code: "UPSTREAM" }`.
+- Exit uses Jupiter Swap API V2 (`/order` then `/execute`), keyless at 0.5 RPS (`JUPITER_API_KEY` optional).
 
 ## 9. Detection rules and threat model
 **Rules (v1). Thresholds live in config and are shown as Exit Alarm's own judgement.**
@@ -141,7 +154,7 @@ Incident  = Alert minus the user-specific fields
 - **R2 LP_REMOVE:**
   - Fires on a removal in `liquidity_events` of ≥ 25% of the pool's reserve (warn) or ≥ 60% (critical). Reserve before = current reserve + removed amount.
   - `liquidity_events` covers only PumpSwap and Meteora DAMM v2 pools. Pools on other DEXes (Raydium, Orca, Meteora DLMM) use the backup signal only, and the UI says so.
-  - **Backup:** the pool reserve dropping ≥ 40% within 5 minutes (`OnchainPoolStats`).
+  - ~~Backup: the pool reserve dropping ≥ 40% within 5 minutes.~~ **Dropped 2026-12-08:** a reserve drop has no transaction to cite (rule 4), so on other DEXes the card says liquidity-pull alerts aren't available (`coverage.lpRemove = false`).
 - **R3 WHALE_DUMP (MVP; promoted on 2026-12-08, see the pre-spike finding below):** a top-10 holder (from `top_holders`) sells ≥ 50% of their balance within 10 minutes. Matched on `tx_from_address` like R1.
 - **Static warnings at watch time:** mint authority live, freeze authority live, developer holding > 20%, top 10 holders > 50%, **developer already sold out** (launchpad token with developer holding 0%).
 
@@ -174,6 +187,7 @@ Incident  = Alert minus the user-specific fields
 | Expo template `expo-kit-wallet` | Official template; MWA, SIWS, `.skr` and Genesis badge already built in | 2026-12-07 |
 | Push via FCM directly (`getDevicePushTokenAsync` + firebase-admin), not Expo's push service | Avoids an Expo account. Firebase is needed either way. | 2026-12-08 |
 | SQLite, single backend instance | Hackathon scale | 2026-12-08 |
+| Backend on plain Node 26: built-in `node:sqlite`, `node:http` router, TypeScript run directly | No native modules or build step to break on Railway; tiny surface | 2026-12-08 |
 | Hosting: Railway, Hobby plan (always-on, volume for SQLite) | Holds the long-lived WebSocket without sleeping; deploys from the GitHub repo | 2026-12-08 |
 
 ## 11. Scope

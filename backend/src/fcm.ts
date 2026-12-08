@@ -2,21 +2,21 @@
 // Firebase service account. The service-account file never leaves backend/.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { GoogleAuth } from 'google-auth-library'
+import { JWT } from 'google-auth-library'
 
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging'
 export const ALERTS_CHANNEL_ID = 'exit-alerts' // must match the app's channel
 
-let auth: GoogleAuth | undefined
+let auth: JWT | undefined
 let projectId: string | undefined
 
-function init(): { auth: GoogleAuth; projectId: string } {
+function init(): { auth: JWT; projectId: string } {
   if (!auth || !projectId) {
     const path = process.env.FIREBASE_SERVICE_ACCOUNT
     if (!path) throw new Error('FIREBASE_SERVICE_ACCOUNT is not set (backend/.env)')
-    const keyFile = resolve(path)
-    projectId = (JSON.parse(readFileSync(keyFile, 'utf8')) as { project_id: string }).project_id
-    auth = new GoogleAuth({ keyFile, scopes: [SCOPE] })
+    const credentials = JSON.parse(readFileSync(resolve(path), 'utf8')) as { project_id: string; client_email: string; private_key: string }
+    projectId = credentials.project_id
+    auth = new JWT({ email: credentials.client_email, key: credentials.private_key, scopes: [SCOPE] })
   }
   return { auth, projectId }
 }
@@ -30,7 +30,8 @@ export type PushMessage = {
 
 export async function sendPush({ token, title, body, data }: PushMessage): Promise<string> {
   const { auth, projectId } = init()
-  const accessToken = await auth.getAccessToken()
+  const { token: accessToken } = await auth.getAccessToken()
+  if (!accessToken) throw new Error('Could not get an FCM access token')
   const res = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
     method: 'POST',
     headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },

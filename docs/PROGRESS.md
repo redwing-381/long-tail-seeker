@@ -2,6 +2,23 @@
 
 One entry per work session, newest first.
 
+## Session 4 (2026-12-08): backend core built
+### Done
+- Built the whole backend API (PRD §8): SIWS sign-in, devices, watch list (wallet import plus add by address), token risk cards, alert feed, Jupiter exit quote and execute, demo replay.
+- The detector covers R1 dev sell, R2 liquidity pull and R3 whale dump. The live watcher (WebSocket trades, polled liquidity events, reserve refresh) and the replay share it.
+- Tests: 33 passing, covering the detector, SIWS, store, risk and API (`cd backend && npm test`).
+### Verified against live services
+- Local run: sign-in, add token, risk card and replay all work. The replay produced the real alert "Shitcoin: 100% of liquidity pulled by the developer, $34k" with its tx. The watcher connected to the stream and followed 2 pools.
+- Wallet import of a real holder wallet: 26 tokens in 7.8 s.
+- Jupiter quote for BONK→USDC returns a route and an unsigned transaction. A wallet without the token gets `INSUFFICIENT_FUNDS`.
+### Decisions
+- Plain Node 26 (built-in `node:sqlite`, small `node:http` router), with no framework and no native modules.
+- Dropped the R2 reserve-drop backup: it has no tx to cite. Coverage now says plainly when liquidity alerts aren't available.
+### Not done yet
+- Replay pushes to a real device: not run this session (the emulator was stopped). It uses the same FCM sender that was verified in session 3.
+- A scenario where the developer sells *before* pulling liquidity: not found yet. Rugs seen so far are instant pulls.
+- App screens (S2 second half), then Railway deploy (S3).
+
 ## Session 3 (2026-12-08): S1 spike passed
 ### Done
 - Solai created the Firebase project `exit-alarm` (free Spark plan), claimed the CoinGecko hackathon key, and took Railway's Hobby plan.

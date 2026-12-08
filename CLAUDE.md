@@ -49,6 +49,7 @@ Read the relevant PRD section before touching a module.
 - macOS has no `timeout` command. Use polling loops.
 
 ## Verified patterns (only code seen working)
+- Backend: `cd backend && npm test` (node:test), `npm run dev` (port 8787, watcher on), `npm run e2e` (throwaway wallet drives sign-in, add token and replay against a running server), `npm run dry-run -- <scenarioId>`, `npm run find:scenarios`.
 - MWA connect, devnet balance and Sign Message work against Fake Wallet (2026-12-07). Screenshots are in `docs/screenshots/`.
 - FCM push end to end (2026-12-08): the app's `usePushRegistration` logs the device token in dev; `cd backend && npm run push:test -- <token>` delivers to the `exit-alerts` channel. Auth uses the `JWT` client from google-auth-library (the `keyFile` and `credentials` options are deprecated).
 

@@ -1,0 +1,186 @@
+// Data access over SQLite. Every function takes the db so tests can use :memory:.
+import { randomBytes } from 'node:crypto'
+import type { DB } from './db.ts'
+import type { Incident, TokenRisk } from './types.ts'
+
+const now = () => Date.now()
+
+// ---- nonces and sessions ----
+
+export function issueNonce(db: DB): string {
+  const nonce = randomBytes(12).toString('base64url')
+  db.prepare('insert into nonces (nonce, created_at) values (?, ?)').run(nonce, now())
+  return nonce
+}
+
+// Consumes the nonce (one use only). Returns false if unknown or older than ttl.
+export function consumeNonce(db: DB, nonce: string, ttlSeconds: number): boolean {
+  const row = db.prepare('delete from nonces where nonce = ? returning created_at').get(nonce) as { created_at: number } | undefined
+  return !!row && now() - row.created_at <= ttlSeconds * 1000
+}
+
+export function createSession(db: DB, address: string, days: number): { token: string; expiresAt: number } {
+  const token = randomBytes(32).toString('base64url')
+  const expiresAt = now() + days * 86_400_000
+  db.prepare('insert into sessions (token, address, created_at, expires_at) values (?, ?, ?, ?)').run(token, address, now(), expiresAt)
+  return { token, expiresAt }
+}
+
+export function sessionAddress(db: DB, token: string): string | null {
+  const row = db.prepare('select address, expires_at from sessions where token = ?').get(token) as
+    | { address: string; expires_at: number }
+    | undefined
+  return row && row.expires_at > now() ? row.address : null
+}
+
+// ---- devices ----
+
+export function upsertDevice(db: DB, address: string, pushToken: string, platform: string): void {
+  db.prepare(
+    `insert into devices (push_token, address, platform, updated_at) values (?, ?, ?, ?)
+     on conflict(push_token) do update set address = excluded.address, platform = excluded.platform, updated_at = excluded.updated_at`,
+  ).run(pushToken, address, platform, now())
+}
+
+export function deleteDevice(db: DB, pushToken: string): void {
+  db.prepare('delete from devices where push_token = ?').run(pushToken)
+}
+
+export function deviceTokensFor(db: DB, addresses: string[]): string[] {
+  if (addresses.length === 0) return []
+  const rows = db
+    .prepare(`select push_token from devices where address in (${addresses.map(() => '?').join(',')})`)
+    .all(...addresses) as { push_token: string }[]
+  return rows.map((r) => r.push_token)
+}
+
+// ---- watches and token profiles ----
+
+export function setWatches(db: DB, address: string, mints: string[]): void {
+  db.exec('begin')
+  try {
+    db.prepare('delete from watches where address = ?').run(address)
+    const ins = db.prepare('insert or ignore into watches (address, mint, created_at) values (?, ?, ?)')
+    for (const m of mints) ins.run(address, m, now())
+    db.exec('commit')
+  } catch (e) {
+    db.exec('rollback')
+    throw e
+  }
+}
+
+export function watchedMints(db: DB, address: string): string[] {
+  return (db.prepare('select mint from watches where address = ? order by created_at').all(address) as { mint: string }[]).map((r) => r.mint)
+}
+
+export function allWatchedMints(db: DB): string[] {
+  return (db.prepare('select distinct mint from watches').all() as { mint: string }[]).map((r) => r.mint)
+}
+
+export function watchersOf(db: DB, mint: string): string[] {
+  return (db.prepare('select address from watches where mint = ?').all(mint) as { address: string }[]).map((r) => r.address)
+}
+
+export function saveTokenRisk(db: DB, risk: TokenRisk): void {
+  db.prepare(
+    `insert into tokens (mint, risk_json, updated_at) values (?, ?, ?)
+     on conflict(mint) do update set risk_json = excluded.risk_json, updated_at = excluded.updated_at`,
+  ).run(risk.mint, JSON.stringify(risk), now())
+}
+
+export function loadTokenRisk(db: DB, mint: string): { risk: TokenRisk; updatedAt: number } | null {
+  const row = db.prepare('select risk_json, updated_at from tokens where mint = ?').get(mint) as
+    | { risk_json: string; updated_at: number }
+    | undefined
+  return row ? { risk: JSON.parse(row.risk_json) as TokenRisk, updatedAt: row.updated_at } : null
+}
+
+// ---- incidents ----
+
+type IncidentRow = {
+  id: string
+  mint: string
+  symbol: string
+  pool: string | null
+  rule: Incident['rule']
+  severity: Incident['severity']
+  title: string
+  body: string
+  amount_usd: number | null
+  pct: number | null
+  tx_signature: string
+  at: number
+  replay: number
+  source: string
+}
+
+function rowToIncident(r: IncidentRow): Incident {
+  return {
+    id: r.id,
+    mint: r.mint,
+    symbol: r.symbol,
+    pool: r.pool,
+    rule: r.rule,
+    severity: r.severity,
+    title: r.title,
+    body: r.body,
+    ...(r.amount_usd === null ? {} : { amountUsd: r.amount_usd }),
+    ...(r.pct === null ? {} : { pct: r.pct }),
+    txSignature: r.tx_signature,
+    at: new Date(r.at).toISOString(),
+    replay: r.replay === 1,
+    source: r.source,
+  }
+}
+
+// Inserts the incident; returns false if the same tx + rule was already recorded (dedupe).
+export function insertIncident(db: DB, inc: Incident, opts: { runId?: string; owner?: string } = {}): boolean {
+  const res = db
+    .prepare(
+      `insert or ignore into incidents
+       (id, mint, symbol, pool, rule, severity, title, body, amount_usd, pct, tx_signature, at, replay, run_id, owner, source)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      inc.id,
+      inc.mint,
+      inc.symbol,
+      inc.pool,
+      inc.rule,
+      inc.severity,
+      inc.title,
+      inc.body,
+      inc.amountUsd ?? null,
+      inc.pct ?? null,
+      inc.txSignature,
+      Date.parse(inc.at),
+      inc.replay ? 1 : 0,
+      opts.runId ?? '',
+      opts.owner ?? null,
+      inc.source,
+    )
+  return res.changes > 0
+}
+
+export function incidentsForMint(db: DB, mint: string, limit = 50): Incident[] {
+  return (db.prepare('select * from incidents where mint = ? and replay = 0 order by at desc limit ?').all(mint, limit) as IncidentRow[]).map(
+    rowToIncident,
+  )
+}
+
+// A user's feed: live incidents on tokens they watch, plus their own replay runs.
+// Cursor is the rowid of the last item seen (newest first).
+export function alertsFor(db: DB, address: string, cursor: number | null, limit = 30): { alerts: Incident[]; next: string | null } {
+  const rows = db
+    .prepare(
+      `select rowid as rid, * from incidents
+       where ((replay = 0 and mint in (select mint from watches where address = ?)) or owner = ?)
+         and (? is null or rowid < ?)
+       order by rowid desc limit ?`,
+    )
+    .all(address, address, cursor, cursor, limit) as (IncidentRow & { rid: number })[]
+  return {
+    alerts: rows.map(rowToIncident),
+    next: rows.length === limit ? String(rows[rows.length - 1].rid) : null,
+  }
+}

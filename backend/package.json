@@ -10,7 +10,10 @@
     "probe:rest": "node --env-file=.env scripts/probe-rest.ts",
     "probe:ws": "node --env-file=.env scripts/probe-ws.ts",
     "push:test": "node --env-file=.env scripts/push-test.ts",
-    "find:rugs": "node --env-file=.env scripts/find-rugs.ts"
+    "find:rugs": "node --env-file=.env scripts/find-rugs.ts",
+    "test": "node --test test/",
+    "start": "node --env-file-if-exists=.env src/main.ts",
+    "dev": "node --env-file=.env --watch src/main.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

@@ -1,0 +1,22 @@
+{
+  "name": "exit-alarm-backend",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "probe:rest": "node --env-file=.env scripts/probe-rest.ts",
+    "probe:ws": "node --env-file=.env scripts/probe-ws.ts",
+    "push:test": "node --env-file=.env scripts/push-test.ts",
+    "find:rugs": "node --env-file=.env scripts/find-rugs.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "google-auth-library": "^11.4.0"
+  }
+}

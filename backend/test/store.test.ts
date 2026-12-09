@@ -13,6 +13,7 @@ describe('store', () => {
   it('uses each nonce once', () => {
     const db = openDb(':memory:')
     const n = store.issueNonce(db)
+    assert.match(n, /^[A-Za-z0-9]{8,}$/, 'SIWS nonces must be alphanumeric')
     assert.ok(store.consumeNonce(db, n, 300))
     assert.ok(!store.consumeNonce(db, n, 300))
     assert.ok(!store.consumeNonce(db, 'unknown', 300))

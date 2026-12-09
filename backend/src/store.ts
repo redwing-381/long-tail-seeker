@@ -7,8 +7,10 @@ const now = () => Date.now()
 
 // ---- nonces and sessions ----
 
+// SIWS (EIP-4361) needs an alphanumeric nonce of at least 8 characters; wallets
+// reject anything else, so use hex (24 chars, 96 bits).
 export function issueNonce(db: DB): string {
-  const nonce = randomBytes(12).toString('base64url')
+  const nonce = randomBytes(12).toString('hex')
   db.prepare('insert into nonces (nonce, created_at) values (?, ?)').run(nonce, now())
   return nonce
 }

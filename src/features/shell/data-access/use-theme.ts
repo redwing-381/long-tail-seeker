@@ -5,13 +5,13 @@ import { Uniwind, useUniwind } from 'uniwind'
 export type Theme = 'dark' | 'light' | 'system'
 export type ThemeOption = { label: string; name: Theme }
 
-const ACTIVE_TINT = '#208AEF'
-const BG_DARK = '#000000'
-const BG_LIGHT = '#FFFFFF'
-const FG_DARK = '#FAFAFA'
-const FG_LIGHT = '#111827'
-const MUTED_DARK = '#A3A3A3'
-const MUTED_LIGHT = '#6B7280'
+// Kept in step with src/features/ui/tokens.ts (bg, ink, muted).
+const BG_DARK = '#0B0D10'
+const BG_LIGHT = '#F5F6F8'
+const FG_DARK = '#F4F5F7'
+const FG_LIGHT = '#0E1116'
+const MUTED_DARK = '#8B93A1'
+const MUTED_LIGHT = '#646C78'
 
 const themes: ThemeOption[] = [
   { label: 'Dark', name: 'dark' },
@@ -33,7 +33,7 @@ export interface UseThemeResult {
     headerStyle: { backgroundColor: string }
     headerTitleAlign: 'left'
     headerTintColor: string
-    headerTitleStyle: { color: string }
+    headerTitleStyle: { color: string; fontFamily: string }
   }
   theme: 'dark' | 'light'
   themes: ThemeOption[]
@@ -60,8 +60,8 @@ export function useTheme(): UseThemeResult {
     activeTheme: hasAdaptiveThemes ? 'system' : theme,
     backgroundColor,
     foregroundColor,
-    iconColor: { default: mutedColor, selected: ACTIVE_TINT },
-    indicatorColor: isLight ? '#E6F4FE' : '#102A43',
+    iconColor: { default: mutedColor, selected: foregroundColor },
+    indicatorColor: isLight ? '#EEF0F3' : '#1B1F26',
     isDark,
     isLight,
     mutedColor,
@@ -69,11 +69,11 @@ export function useTheme(): UseThemeResult {
       headerShadowVisible: false,
       headerStyle: { backgroundColor },
       headerTitleAlign: 'left',
-      headerTintColor: ACTIVE_TINT,
-      headerTitleStyle: { color: foregroundColor },
+      headerTintColor: foregroundColor,
+      headerTitleStyle: { color: foregroundColor, fontFamily: 'Manrope_700Bold' },
     },
     theme,
     themes,
-    tintColor: ACTIVE_TINT,
+    tintColor: foregroundColor,
   }
 }

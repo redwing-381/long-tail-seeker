@@ -9,6 +9,7 @@ import type { PropsWithChildren, ReactNode } from 'react'
 import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
 import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status-bar'
+import { usePalette } from '@/features/ui/tokens'
 
 const identity: AppIdentity = { name: 'Exit Alarm', uri: 'long-tail-seeker://long-tail-seeker' }
 const queryClient = new QueryClient()
@@ -30,10 +31,11 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
 function AppWalletProviders({ children }: PropsWithChildren) {
   const { cluster } = useAppCluster()
+  const palette = usePalette()
 
   return (
     <MobileWalletProvider cluster={cluster} identity={identity}>
-      <View className="flex-1 bg-white dark:bg-black">
+      <View style={{ backgroundColor: palette.bg, flex: 1 }}>
         {children}
         <ShellUiThemeStatusBar />
       </View>

@@ -54,6 +54,8 @@ Read the relevant PRD section before touching a module.
 - MWA connect, devnet balance and Sign Message work against Fake Wallet (2026-12-07). Screenshots are in `docs/screenshots/`.
 - App against the local backend (2026-12-09): Fake Wallet sign-in → session → device registered → add token → token screen → demo replay → real push in the shade → tap opens the incident timeline. Screenshots `docs/screenshots/05`–`10`. The app's base URL is `EXPO_PUBLIC_API_URL` (default `http://localhost:8787`).
 - Driving Fake Wallet from adb: approve within a few seconds (script it). Android freezes the backgrounded app after ~60 s and MWA then times out.
+- Railway-style run (2026-12-09): with no `.env`, the backend reads `COINGECKO_API_KEY`, `FIREBASE_SERVICE_ACCOUNT_JSON` (file contents) and `PORT` from the environment and puts SQLite under `RAILWAY_VOLUME_MOUNT_PATH`. Railway setup: root directory `/backend`, volume at `/data`, health check `/health`.
+- Jupiter Swap V2 `/order`: `priceImpact` is a percent (negative = loss); `priceImpactPct` is a fraction (checked 2026-12-09).
 - FCM push end to end (2026-12-08): the app's `usePushRegistration` logs the device token in dev; `cd backend && npm run push:test -- <token>` delivers to the `exit-alerts` channel. Auth uses the `JWT` client from google-auth-library (the `keyFile` and `credentials` options are deprecated).
 
 ## Error → fix log

@@ -2,6 +2,20 @@
 
 One entry per work session, newest first.
 
+## Session 6 (2026-12-09): ready for Railway
+### Done
+- Backend runs from environment variables alone: `FIREBASE_SERVICE_ACCOUNT_JSON` holds the service-account JSON on the host, the database goes to the attached volume (`RAILWAY_VOLUME_MOUNT_PATH`), Node is pinned to 26.x, and the server warns at start when push is off.
+- The app signs for mainnet by default (public RPC); devnet stays selectable.
+- Backend formatted with the repo's Prettier config; docs are excluded from the format check.
+- README rewritten for Exit Alarm.
+### Verified
+- A Railway-style local run (no `.env`, secrets from env vars): `/health` answers on `PORT`, the database is created on the volume path, and FCM accepts the env-var credentials (it rejects only the deliberately fake device token).
+- Jupiter `priceImpact` is a percent: two live BONK→USDC quotes matched the in/out USD loss (0.109% and 0.537%). `priceImpactPct` is a fraction.
+- Emulator: Fake Wallet signs in on mainnet; Settings → Cluster shows Mainnet active.
+### Not done yet
+- The Railway service itself (Solai sets it up), then `npm run e2e -- <railway-url>`.
+- `EXPO_PUBLIC_API_URL` for the release build, then the real mainnet exit test.
+
 ## Session 5 (2026-12-09): app screens on the real backend
 ### Done
 - Merged the backend into main. Built the app screens against the running local backend instead of mocks:

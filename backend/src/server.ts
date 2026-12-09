@@ -122,7 +122,7 @@ export function buildRouter(deps: AppDeps): Router {
     async (ctx) => {
       const mint = mintParam(ctx.params.mint)
       const risk = await riskForMint(db, mint)
-      return { ...risk, events: store.incidentsForMint(db, mint) }
+      return { ...risk, events: store.incidentsForMint(db, mint, ctx.address!) }
     },
     { auth: true },
   )

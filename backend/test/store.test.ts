@@ -40,6 +40,16 @@ describe('store', () => {
     const sigs = store.alertsFor(db, 'Alice', null).alerts.map((a) => a.txSignature).sort()
     assert.deepEqual(sigs, ['s1', 's4'])
   })
+  it("shows a token's live incidents and the caller's own replays, newest run only", () => {
+    const db = openDb(':memory:')
+    store.insertIncident(db, inc({ txSignature: 'live' }))
+    store.insertIncident(db, inc({ txSignature: 'rep', replay: true, title: 'old run' }), { runId: 'r1', owner: 'Alice' })
+    store.insertIncident(db, inc({ txSignature: 'rep', replay: true, title: 'new run' }), { runId: 'r2', owner: 'Alice' })
+    store.insertIncident(db, inc({ txSignature: 'bob', replay: true }), { runId: 'r3', owner: 'Bob' })
+    const events = store.incidentsForMint(db, 'MintA', 'Alice')
+    assert.deepEqual(events.map((e) => e.txSignature).sort(), ['live', 'rep'])
+    assert.equal(events.find((e) => e.replay)?.title, 'new run')
+  })
   it('pages the feed with a cursor', () => {
     const db = openDb(':memory:')
     store.setWatches(db, 'Alice', ['MintA'])

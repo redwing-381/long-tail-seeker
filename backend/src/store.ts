@@ -162,10 +162,19 @@ export function insertIncident(db: DB, inc: Incident, opts: { runId?: string; ow
   return res.changes > 0
 }
 
-export function incidentsForMint(db: DB, mint: string, limit = 50): Incident[] {
-  return (db.prepare('select * from incidents where mint = ? and replay = 0 order by at desc limit ?').all(mint, limit) as IncidentRow[]).map(
-    rowToIncident,
-  )
+// A token's timeline: live incidents, plus the caller's own replays. Repeated replay
+// runs of the same event collapse to the newest one (SQLite takes the bare columns
+// from the max(rowid) row).
+export function incidentsForMint(db: DB, mint: string, owner: string, limit = 50): Incident[] {
+  const rows = db
+    .prepare(
+      `select *, max(rowid) from incidents
+       where mint = ? and (replay = 0 or owner = ?)
+       group by tx_signature, rule, replay
+       order by at desc limit ?`,
+    )
+    .all(mint, owner, limit) as IncidentRow[]
+  return rows.map(rowToIncident)
 }
 
 // A user's feed: live incidents on tokens they watch, plus their own replay runs.

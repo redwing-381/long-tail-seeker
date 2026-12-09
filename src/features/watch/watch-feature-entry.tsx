@@ -1,16 +1,24 @@
-import { Alert } from 'heroui-native'
-import { Button } from 'heroui-native/button'
-import { Spinner } from 'heroui-native/spinner'
+import Ionicons from '@expo/vector-icons/Ionicons'
+import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { RefreshControl, ScrollView, Text, View } from 'react-native'
+import { View } from 'react-native'
+import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated'
 
+import { useAlerts } from '@/features/alerts/data-access/use-alerts'
 import { usePush } from '@/features/push/data-access/use-push-registration'
 import { useImportWallet, useSession } from '@/features/session/data-access/use-session'
 import { SessionFeatureSignIn } from '@/features/session/session-feature-sign-in'
-import { SessionUiAccountCard } from '@/features/session/ui/session-ui-account-card'
+import { SessionUiAccountLine } from '@/features/session/ui/session-ui-account-card'
 import { ShellUiAttribution, ShellUiOurLabel } from '@/features/shell/ui/shell-ui-attribution'
-import { ShellUiMessage } from '@/features/shell/ui/shell-ui-message'
-import { fmtUsd } from '@/features/shell/util/format'
+import { alertHeadline, fmtUsd, timeAgo } from '@/features/shell/util/format'
+import { IconButton } from '@/features/ui/button'
+import { haptic } from '@/features/ui/haptics'
+import { Enter, listLayout, PulseDot, Skeleton } from '@/features/ui/motion'
+import { PressableScale } from '@/features/ui/pressable-scale'
+import { EmptyState, Screen } from '@/features/ui/screen'
+import { Card, Notice, SectionTitle } from '@/features/ui/surface'
+import { Txt } from '@/features/ui/text'
+import { usePalette } from '@/features/ui/tokens'
 import { useWatchList } from '@/features/watch/data-access/use-watch'
 import { WatchUiAddToken } from '@/features/watch/ui/watch-ui-add-token'
 import { WatchUiTokenRow } from '@/features/watch/ui/watch-ui-token-row'
@@ -18,40 +26,85 @@ import { formatError } from '@/features/wallet/util/format-error'
 
 export function WatchFeatureEntry() {
   const session = useSession()
+  return session ? <WatchList address={session.address} /> : <SessionFeatureSignIn />
+}
+
+// The status card: is the alarm armed, how much is under watch, and the latest alert.
+function StatusCard({ count, total, held }: { count: number; held: number; total: number }) {
+  const p = usePalette()
+  const router = useRouter()
+  const push = usePush()
+  const alerts = useAlerts()
+  const latest = alerts.data?.pages[0]?.alerts[0]
+  const armed = push.status === 'ready'
+  const pending = push.status === 'pending'
+
   return (
-    <ScrollView
-      className="flex-1 bg-white dark:bg-black"
-      contentContainerClassName="gap-4 px-4 py-3"
-      contentContainerStyle={{ flexGrow: 1 }}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      refreshControl={session ? <WatchRefresh /> : undefined}
-    >
-      {session ? <WatchList address={session.address} /> : <SessionFeatureSignIn />}
-    </ScrollView>
+    <Card style={{ gap: 16 }}>
+      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+        <PulseDot color={armed ? p.safe : pending ? p.muted : p.warn} />
+        <Txt style={{ color: armed ? p.safe : pending ? p.muted : p.warn }} variant="label">
+          {armed ? 'Alarm on' : pending ? 'Setting up alerts…' : 'Push alerts off'}
+        </Txt>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Txt numeric variant="figure">
+            {count}
+          </Txt>
+          <Txt tone="muted" variant="caption">
+            {count === 1 ? 'token watched' : 'tokens watched'}
+          </Txt>
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Txt numeric variant="figure">
+            {held ? fmtUsd(total) : '—'}
+          </Txt>
+          <Txt tone="muted" variant="caption">
+            {held ? 'held in this wallet' : 'nothing held yet'}
+          </Txt>
+        </View>
+      </View>
+      {latest ? (
+        <PressableScale
+          accessibilityLabel={`Latest alert: ${alertHeadline(latest.title)}`}
+          accessibilityRole="button"
+          onPress={() => router.push({ params: { incident: latest.id, mint: latest.mint }, pathname: '/token/[mint]' })}
+          scaleTo={0.98}
+          style={{
+            alignItems: 'center',
+            backgroundColor: latest.severity === 'critical' ? p.brandSoft : p.warnSoft,
+            borderRadius: 14,
+            flexDirection: 'row',
+            gap: 10,
+            padding: 12,
+          }}
+        >
+          <Ionicons color={latest.severity === 'critical' ? p.brand : p.warn} name="warning" size={18} />
+          <View style={{ flex: 1 }}>
+            <Txt numberOfLines={1} variant="label">
+              {alertHeadline(latest.title)}
+            </Txt>
+            <Txt tone="muted" variant="caption">
+              {`Latest alert · ${latest.replay ? 'Replay · ' : ''}${timeAgo(latest.at)}`}
+            </Txt>
+          </View>
+          <Ionicons color={p.faint} name="chevron-forward" size={16} />
+        </PressableScale>
+      ) : null}
+    </Card>
   )
 }
 
-function WatchRefresh(props: object) {
-  const watch = useWatchList()
-  return <RefreshControl {...props} onRefresh={() => void watch.refetch()} refreshing={watch.isRefetching} />
-}
-
-function PushBanner() {
+function PushNotice() {
   const push = usePush()
   if (push.status !== 'denied' && push.status !== 'error') return null
   return (
-    <Alert status="warning">
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Title>{push.status === 'denied' ? 'Notifications are off' : 'Push alerts aren’t set up'}</Alert.Title>
-        <Alert.Description>
-          {push.status === 'denied'
-            ? 'Alerts will only show inside the app. Turn on notifications for Exit Alarm in Android settings.'
-            : 'Alerts will only show inside the app for now. Restart the app to try again.'}
-        </Alert.Description>
-      </Alert.Content>
-    </Alert>
+    <Notice title={push.status === 'denied' ? 'Notifications are off' : 'Push alerts aren’t set up'}>
+      {push.status === 'denied'
+        ? 'Alerts will only show inside the app. Turn on notifications for Exit Alarm in Android settings.'
+        : 'Alerts will only show inside the app for now. Restart the app to try again.'}
+    </Notice>
   )
 }
 
@@ -62,69 +115,104 @@ function WatchList({ address }: { address: string }) {
   const tokens = watch.data?.tokens ?? []
   const held = tokens.filter((t) => t.valueUsd !== null)
   const total = held.reduce((sum, t) => sum + (t.valueUsd ?? 0), 0)
-  const summary = tokens.length
-    ? `${tokens.length} ${tokens.length === 1 ? 'token' : 'tokens'}${held.length ? ` · ${fmtUsd(total)}` : ''}`
-    : 'No tokens yet'
+  const addOpen = showAdd || (watch.isSuccess && tokens.length === 0)
 
   return (
-    <View className="gap-4">
-      <SessionUiAccountCard address={address} />
-      <PushBanner />
+    <Screen
+      onRefresh={() => void watch.refetch()}
+      refreshing={watch.isRefetching}
+      subtitle={<SessionUiAccountLine address={address} />}
+      title="Watch"
+    >
+      <Enter index={1}>
+        <StatusCard count={tokens.length} held={held.length} total={total} />
+      </Enter>
+      <PushNotice />
 
-      <View className="flex-row items-end justify-between">
-        <View>
-          <Text className="text-2xl font-bold text-neutral-900 dark:text-white">Watching</Text>
-          <Text className="text-sm text-neutral-500 dark:text-neutral-400">{summary}</Text>
-        </View>
-        <View className="flex-row gap-2">
-          <Button onPress={() => setShowAdd((v) => !v)} size="sm" variant="ghost">
-            {showAdd ? 'Close' : 'Add'}
-          </Button>
-          <Button isDisabled={importWallet.isPending} onPress={() => importWallet.mutate()} size="sm" variant="outline">
-            {importWallet.isPending ? 'Importing…' : 'Re-import'}
-          </Button>
-        </View>
-      </View>
+      <Enter index={2}>
+        <SectionTitle
+          right={
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <IconButton
+                accessibilityLabel="Re-import tokens from your wallet"
+                icon={importWallet.isPending ? 'hourglass-outline' : 'refresh'}
+                onPress={() =>
+                  importWallet.mutate(undefined, { onError: () => haptic.error(), onSuccess: () => haptic.success() })
+                }
+              />
+              <IconButton
+                accessibilityLabel={showAdd ? 'Close add token' : 'Add a token'}
+                icon={showAdd ? 'close' : 'add'}
+                onPress={() => setShowAdd((v) => !v)}
+                tone={showAdd ? 'active' : 'default'}
+              />
+            </View>
+          }
+        >
+          Your tokens
+        </SectionTitle>
+      </Enter>
 
       {importWallet.error ? (
-        <Text className="text-sm text-red-600 dark:text-red-400">{formatError(importWallet.error)}</Text>
+        <Notice title="Couldn’t re-import" tone="danger">
+          {formatError(importWallet.error)}
+        </Notice>
       ) : null}
-      {showAdd || (watch.isSuccess && tokens.length === 0) ? (
-        <WatchUiAddToken onAdded={() => setShowAdd(false)} />
+
+      {addOpen ? (
+        <Animated.View
+          entering={FadeInDown.springify().damping(18)}
+          exiting={FadeOut.duration(150)}
+          layout={listLayout}
+        >
+          <WatchUiAddToken onAdded={() => setShowAdd(false)} />
+        </Animated.View>
       ) : null}
 
       {watch.isPending ? (
-        <View className="items-center py-10">
-          <Spinner />
+        <View style={{ gap: 10 }}>
+          {[0, 1, 2].map((i) => (
+            <Skeleton height={76} key={i} style={{ borderRadius: 20 }} />
+          ))}
         </View>
       ) : watch.error ? (
-        <ShellUiMessage
+        <EmptyState
           action={() => void watch.refetch()}
           actionLabel="Try again"
           icon="cloud-offline-outline"
           title="Couldn’t load your watch list"
+          tone="danger"
         >
           {formatError(watch.error)}
-        </ShellUiMessage>
+        </EmptyState>
       ) : tokens.length === 0 ? (
-        <ShellUiMessage icon="search-outline" title="Nothing to watch yet">
-          We didn’t find long-tail tokens with a trading pool in this wallet. Add a token by its address above, or try a
-          replay of a real rug in Settings → Demo.
-        </ShellUiMessage>
+        <EmptyState icon="search-outline" title="Nothing to watch yet">
+          We didn’t find small tokens with a trading pool in this wallet. Paste a token’s address above, or replay a
+          real rug from Settings.
+        </EmptyState>
       ) : (
-        <View className="gap-3">
-          {tokens.map((t) => (
-            <WatchUiTokenRow key={t.mint} token={t} />
+        <View style={{ gap: 10 }}>
+          {tokens.map((t, i) => (
+            <Animated.View
+              entering={FadeInDown.delay(Math.min(i, 8) * 45 + 120)
+                .springify()
+                .damping(18)}
+              exiting={FadeOut.duration(150)}
+              key={t.mint}
+              layout={listLayout}
+            >
+              <WatchUiTokenRow token={t} />
+            </Animated.View>
           ))}
         </View>
       )}
 
       {tokens.length ? (
-        <View className="gap-1 pb-4">
+        <View style={{ gap: 4, paddingTop: 4 }}>
           <ShellUiAttribution />
           <ShellUiOurLabel />
         </View>
       ) : null}
-    </View>
+    </Screen>
   )
 }

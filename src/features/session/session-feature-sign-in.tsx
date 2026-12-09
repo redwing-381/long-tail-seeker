@@ -1,18 +1,31 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { Button } from 'heroui-native/button'
 import { useState } from 'react'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { useTheme } from '@/features/shell/data-access/use-theme'
 import { type SignInStage, useSignIn } from '@/features/session/data-access/use-session'
+import { AlarmHero } from '@/features/ui/brand'
+import { Button } from '@/features/ui/button'
+import { haptic } from '@/features/ui/haptics'
+import { Enter, useShake } from '@/features/ui/motion'
+import { Notice } from '@/features/ui/surface'
+import { Txt } from '@/features/ui/text'
+import { usePalette } from '@/features/ui/tokens'
 import { formatError } from '@/features/wallet/util/format-error'
 
-const STAGE_LABEL: Record<SignInStage, string> = {
-  challenge: 'Contacting Exit Alarm…',
-  import: 'Importing your tokens…',
-  verify: 'Checking your signature…',
-  wallet: 'Approve in your wallet…',
-}
+const STAGES: { key: SignInStage; label: string }[] = [
+  { key: 'challenge', label: 'Contacting Exit Alarm' },
+  { key: 'wallet', label: 'Approve in your wallet' },
+  { key: 'verify', label: 'Checking your signature' },
+  { key: 'import', label: 'Importing your tokens' },
+]
+
+const POINTS: { icon: 'wallet-outline' | 'pulse-outline' | 'notifications-outline'; text: string }[] = [
+  { icon: 'wallet-outline', text: 'Imports the tokens in your wallet' },
+  { icon: 'pulse-outline', text: 'Watches developer wallets and liquidity, around the clock' },
+  { icon: 'notifications-outline', text: 'Pushes an alert within seconds, even when your phone is locked' },
+]
 
 function isCancel(error: unknown) {
   const text = `${(error as { code?: unknown })?.code ?? ''} ${formatError(error)}`
@@ -22,56 +35,111 @@ function isCancel(error: unknown) {
 // F1 onboarding. One wallet prompt: connect plus a Sign-In with Solana signature,
 // which proves the wallet is yours (rule 3). It costs nothing and moves no funds.
 export function SessionFeatureSignIn() {
-  const { tintColor } = useTheme()
+  const p = usePalette()
+  const insets = useSafeAreaInsets()
   const signIn = useSignIn()
+  const { shake, style: shakeStyle } = useShake()
   const [stage, setStage] = useState<SignInStage | null>(null)
-
+  const stageIndex = stage ? STAGES.findIndex((s) => s.key === stage) : -1
   const error = signIn.error
+
+  function start() {
+    signIn.mutate(setStage, {
+      onError: (e) => {
+        if (!isCancel(e)) {
+          haptic.error()
+          shake()
+        }
+      },
+      onSettled: () => setStage(null),
+      onSuccess: () => haptic.success(),
+    })
+  }
+
   return (
-    <View className="flex-1 justify-center gap-8 py-10">
-      <View className="items-center gap-4">
-        <View
-          className="items-center justify-center bg-red-100 dark:bg-red-950"
-          style={{ borderRadius: 40, height: 80, width: 80 }}
-        >
-          <Ionicons color="#DC2626" name="alarm-outline" size={40} />
-        </View>
-        <Text className="text-center text-3xl font-bold text-neutral-900 dark:text-white">Exit Alarm</Text>
-        <Text className="text-center text-base leading-6 text-neutral-600 dark:text-neutral-300">
-          Get a push the moment a token you hold has its developer selling or its liquidity pulled, and exit in one tap.
-        </Text>
+    <View
+      style={{
+        backgroundColor: p.bg,
+        flex: 1,
+        paddingBottom: insets.bottom + 16,
+        paddingHorizontal: 24,
+        paddingTop: insets.top + 8,
+      }}
+    >
+      <View style={{ alignItems: 'center', flex: 1, justifyContent: 'center', gap: 20 }}>
+        <AlarmHero size={200} />
+        <Enter index={2} style={{ gap: 10 }}>
+          <Txt center variant="display">
+            Know before the rug
+          </Txt>
+          <Txt center style={{ paddingHorizontal: 8 }} tone="muted">
+            Exit Alarm watches the small Solana tokens you hold and alerts you the moment a developer sells or liquidity
+            is pulled.
+          </Txt>
+        </Enter>
+        <Enter index={3} style={{ alignSelf: 'stretch', gap: 14, paddingTop: 8 }}>
+          {POINTS.map((pt) => (
+            <View key={pt.text} style={{ alignItems: 'center', flexDirection: 'row', gap: 14 }}>
+              <View
+                style={{
+                  alignItems: 'center',
+                  backgroundColor: p.surfaceAlt,
+                  borderRadius: 12,
+                  height: 36,
+                  justifyContent: 'center',
+                  width: 36,
+                }}
+              >
+                <Ionicons color={p.ink} name={pt.icon} size={18} />
+              </View>
+              <Txt style={{ flex: 1 }} tone="soft">
+                {pt.text}
+              </Txt>
+            </View>
+          ))}
+        </Enter>
       </View>
 
-      <View className="gap-3">
-        {[
-          ['wallet-outline', 'Imports the tokens in your wallet'],
-          ['pulse-outline', 'Watches developer wallets and liquidity around the clock'],
-          ['notifications-outline', 'Alerts your phone within seconds, even when it’s locked'],
-        ].map(([icon, text]) => (
-          <View className="flex-row items-center gap-3" key={text}>
-            <Ionicons color={tintColor} name={icon as 'wallet-outline'} size={20} />
-            <Text className="flex-1 text-base text-neutral-800 dark:text-neutral-200">{text}</Text>
-          </View>
-        ))}
-      </View>
-
-      <View className="gap-3">
-        <Button
-          isDisabled={signIn.isPending}
-          onPress={() => signIn.mutate(setStage, { onSettled: () => setStage(null) })}
-          size="lg"
-        >
-          {signIn.isPending && stage ? STAGE_LABEL[stage] : 'Connect wallet and sign in'}
-        </Button>
-        <Text className="text-center text-sm text-neutral-500 dark:text-neutral-400">
-          Signing in proves you own the wallet. It doesn’t cost anything or move funds.
-        </Text>
-        {error ? (
-          <Text className="text-center text-sm text-red-600 dark:text-red-400">
-            {isCancel(error) ? 'Sign-in was cancelled in the wallet. Tap the button to try again.' : formatError(error)}
-          </Text>
+      <Enter index={4} style={{ gap: 12 }}>
+        {signIn.isPending && stageIndex >= 0 ? (
+          <Animated.View entering={FadeIn} exiting={FadeOut} style={{ flexDirection: 'row', gap: 6 }}>
+            {STAGES.map((s, i) => (
+              <View
+                key={s.key}
+                style={{
+                  backgroundColor: i <= stageIndex ? p.brand : p.surfaceAlt,
+                  borderRadius: 3,
+                  flex: 1,
+                  height: 4,
+                }}
+              />
+            ))}
+          </Animated.View>
         ) : null}
-      </View>
+        {error && !signIn.isPending ? (
+          <Animated.View entering={FadeIn} style={shakeStyle}>
+            {isCancel(error) ? (
+              <Notice title="Sign-in cancelled" tone="info">
+                Nothing happened in your wallet. Tap below to try again.
+              </Notice>
+            ) : (
+              <Notice title="Couldn’t sign in" tone="danger">
+                {formatError(error)}
+              </Notice>
+            )}
+          </Animated.View>
+        ) : null}
+        <Button
+          icon={signIn.isPending ? undefined : 'shield-checkmark'}
+          label={signIn.isPending && stageIndex >= 0 ? `${STAGES[stageIndex].label}…` : 'Connect wallet and sign in'}
+          loading={signIn.isPending}
+          onPress={start}
+          size="lg"
+        />
+        <Txt center tone="faint" variant="caption">
+          Signing in proves you own the wallet. It costs nothing and moves no funds.
+        </Txt>
+      </Enter>
     </View>
   )
 }

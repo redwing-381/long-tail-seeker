@@ -22,7 +22,8 @@ export type ExitQuote = {
   outAmount: string
   inUsdValue: number | null
   outUsdValue: number | null
-  priceImpact: number | null // percent
+  // Percent, negative = loss (checked 2026-12-09: -0.109 = 0.109% vs in/out USD). Jupiter's priceImpactPct is a fraction.
+  priceImpact: number | null
   slippageBps: number | null
   route: string[]
   router: string | null

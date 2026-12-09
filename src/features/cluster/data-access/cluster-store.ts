@@ -35,9 +35,15 @@ interface StoredClusterState {
   clusters?: StoredCluster[]
 }
 
-const DEFAULT_CLUSTER_ID = 'solana:devnet' as SolanaClusterId
+// Exit Alarm sells real tokens, so the wallet signs for mainnet by default. Devnet stays selectable.
+const DEFAULT_CLUSTER_ID = 'solana:mainnet' as SolanaClusterId
 
 export const DEFAULT_CLUSTERS = [
+  {
+    id: 'solana:mainnet' as SolanaClusterId,
+    label: 'Mainnet',
+    url: 'https://api.mainnet-beta.solana.com',
+  },
   {
     id: 'solana:devnet' as SolanaClusterId,
     label: 'Devnet',
@@ -51,11 +57,6 @@ export const DEFAULT_CLUSTERS = [
   {
     id: 'solana:localnet' as SolanaClusterId,
     label: 'Localhost',
-    url: '',
-  },
-  {
-    id: 'solana:mainnet' as SolanaClusterId,
-    label: 'Mainnet',
     url: '',
   },
 ] as const satisfies readonly Omit<AppCluster, 'isEnabled'>[]
@@ -137,7 +138,8 @@ function normalizeState(value: unknown) {
     const storedCluster = stored.clusters?.find((item) => item.id === cluster.id)
     return createAppCluster({
       ...cluster,
-      url: storedCluster?.url ?? cluster.url,
+      // A blank stored URL means "never set": fall back to the default (older installs stored mainnet blank).
+      url: storedCluster?.url || cluster.url,
     })
   })
   const fallbackCluster = findFallbackCluster(clusters, stored.clusterId)

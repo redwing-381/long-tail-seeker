@@ -8,7 +8,10 @@ function num(name: string, fallback: number): number {
 
 export const config = {
   port: num('PORT', 8787),
-  dbPath: process.env.DB_PATH ?? './data/exit-alarm.db',
+  // On Railway, a volume's mount path is set automatically; keep the database there.
+  dbPath:
+    process.env.DB_PATH ??
+    (process.env.RAILWAY_VOLUME_MOUNT_PATH ? `${process.env.RAILWAY_VOLUME_MOUNT_PATH}/exit-alarm.db` : './data/exit-alarm.db'),
   siwsDomain: process.env.SIWS_DOMAIN ?? 'long-tail-seeker',
   sessionDays: num('SESSION_DAYS', 30),
   nonceTtlSeconds: 300,

@@ -43,7 +43,8 @@ export function buildTokenRisk(token: TokenData, info: TokenInfo, holding?: Hold
 
   const liquidityUsd = token.totalReserveUsd
   if (liquidityUsd !== null && liquidityUsd < 10_000) {
-    reasons.push(`Thin liquidity: $${Math.round(liquidityUsd).toLocaleString('en-US')} in pools`)
+    const shown = liquidityUsd < 1 ? 'under $1' : `$${Math.round(liquidityUsd).toLocaleString('en-US')}`
+    reasons.push(`Thin liquidity: ${shown} in pools`)
     score += 1
   }
 

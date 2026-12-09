@@ -28,6 +28,20 @@ export default function SettingsLayout() {
         }}
       />
       <Stack.Screen
+        name="demo"
+        options={{
+          headerTitle: () => (
+            <ShellUiHeaderTitle
+              foregroundColor={foregroundColor}
+              icon="flame-outline"
+              tintColor={tintColor}
+              title="Demo replay"
+            />
+          ),
+          title: 'Demo replay',
+        }}
+      />
+      <Stack.Screen
         name="cluster"
         options={{
           headerTitle: () => (

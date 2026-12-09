@@ -1,8 +1,12 @@
 import { $session, setSession } from '@/features/session/data-access/session-store'
 
-// The backend base URL. In development it's the Mac, reached through
-// `adb reverse tcp:8787 tcp:8787`. Release builds set EXPO_PUBLIC_API_URL.
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787').replace(/\/$/, '')
+// The backend base URL. Release builds use the hosted server. In development it's the
+// Mac, reached through `adb reverse tcp:8787 tcp:8787`. EXPO_PUBLIC_API_URL overrides both.
+// The URL is public; no secret lives in the app.
+const HOSTED_API_URL = 'https://long-tail-seeker-production.up.railway.app'
+export const API_URL = (
+  process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? 'http://localhost:8787' : HOSTED_API_URL)
+).replace(/\/$/, '')
 
 export class ApiError extends Error {
   readonly status: number

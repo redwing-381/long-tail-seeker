@@ -12,9 +12,12 @@ One entry per work session, newest first.
 - A Railway-style local run (no `.env`, secrets from env vars): `/health` answers on `PORT`, the database is created on the volume path, and FCM accepts the env-var credentials (it rejects only the deliberately fake device token).
 - Jupiter `priceImpact` is a percent: two live BONK→USDC quotes matched the in/out USD loss (0.109% and 0.537%). `priceImpactPct` is a fraction.
 - Emulator: Fake Wallet signs in on mainnet; Settings → Cluster shows Mainnet active.
+- **Railway is live** at https://long-tail-seeker-production.up.railway.app (Solai set it up). `npm run e2e` against it passed: sign-in, add token, live risk card, replay with the real alert and tx. The watcher's CoinGecko stream connects there.
+- Emulator against Railway: sign-in, Demo replay, the push arrived ~9 s later, and tapping it opened the incident with the tx link. Push now goes through the env-var Firebase credentials.
+- Release builds default to the Railway URL; dev builds still use localhost; `EXPO_PUBLIC_API_URL` overrides both.
 ### Not done yet
-- The Railway service itself (Solai sets it up), then `npm run e2e -- <railway-url>`.
-- `EXPO_PUBLIC_API_URL` for the release build, then the real mainnet exit test.
+- Real mainnet exit test (needs a real wallet holding a small token).
+- The notification icon is still the template's logo.
 
 ## Session 5 (2026-12-09): app screens on the real backend
 ### Done

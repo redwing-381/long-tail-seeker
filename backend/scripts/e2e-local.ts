@@ -50,11 +50,15 @@ const { runId } = await call('POST', '/v1/demo/replay', { scenarioId: scenario.i
 for (let i = 0; i < 60; i++) {
   const run = await call('GET', `/v1/demo/runs/${runId}`)
   if (run.status === 'done' || run.status === 'failed') {
-    console.log(`replay ${run.status}: ${run.processed}/${run.events} events, ${run.incidents.length} incidents`, run.error ?? '')
+    console.log(
+      `replay ${run.status}: ${run.processed}/${run.events} events, ${run.incidents.length} incidents`,
+      run.error ?? '',
+    )
     break
   }
   await new Promise((r) => setTimeout(r, 1000))
 }
 const feed = await call('GET', '/v1/alerts')
-for (const a of feed.alerts) console.log(`alert: ${a.title} | ${a.body} | tx ${a.txSignature.slice(0, 12)}… | replay=${a.replay}`)
+for (const a of feed.alerts)
+  console.log(`alert: ${a.title} | ${a.body} | tx ${a.txSignature.slice(0, 12)}… | replay=${a.replay}`)
 console.log('health:', JSON.stringify(await call('GET', '/health')))

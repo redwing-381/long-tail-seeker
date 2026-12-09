@@ -14,4 +14,5 @@ if (!s) {
 }
 const { events, incidents } = await dryRun(s)
 console.log(`${s.id}: ${events} events (sells + liquidity changes) → ${incidents.length} incidents`)
-for (const i of incidents) console.log(`  ${i.at} ${i.rule} ${i.severity} ${i.title} | ${i.body} | tx ${i.txSignature.slice(0, 12)}…`)
+for (const i of incidents)
+  console.log(`  ${i.at} ${i.rule} ${i.severity} ${i.title} | ${i.body} | tx ${i.txSignature.slice(0, 12)}…`)

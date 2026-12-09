@@ -20,7 +20,11 @@ export function parseSiwsMessage(text: string): SiwsFields {
   const header = /^(.+) wants you to sign in with your Solana account:$/.exec(lines[0] ?? '')
   if (!header) throw new Error('Not a SIWS message')
   const address = (lines[1] ?? '').trim()
-  const field = (name: string) => lines.find((l) => l.startsWith(`${name}: `))?.slice(name.length + 2).trim()
+  const field = (name: string) =>
+    lines
+      .find((l) => l.startsWith(`${name}: `))
+      ?.slice(name.length + 2)
+      .trim()
   return {
     domain: header[1],
     address,
@@ -38,9 +42,7 @@ export function verifyEd25519(message: Uint8Array, signature: Uint8Array, addres
   return verify(null, message, key, signature)
 }
 
-export type SiwsCheck =
-  | { ok: true; fields: SiwsFields }
-  | { ok: false; reason: string }
+export type SiwsCheck = { ok: true; fields: SiwsFields } | { ok: false; reason: string }
 
 export function checkSiws(opts: {
   address: string
@@ -59,8 +61,10 @@ export function checkSiws(opts: {
   if (fields.domain !== opts.expectedDomain) return { ok: false, reason: 'Wrong sign-in domain' }
   if (!fields.nonce) return { ok: false, reason: 'Missing nonce' }
   const t = opts.now.getTime()
-  if (fields.expirationTime && Date.parse(fields.expirationTime) < t) return { ok: false, reason: 'Sign-in message expired' }
-  if (fields.notBefore && Date.parse(fields.notBefore) > t + 60_000) return { ok: false, reason: 'Sign-in message not yet valid' }
+  if (fields.expirationTime && Date.parse(fields.expirationTime) < t)
+    return { ok: false, reason: 'Sign-in message expired' }
+  if (fields.notBefore && Date.parse(fields.notBefore) > t + 60_000)
+    return { ok: false, reason: 'Sign-in message not yet valid' }
   if (!verifyEd25519(opts.signedMessage, opts.signature, opts.address)) return { ok: false, reason: 'Bad signature' }
   return { ok: true, fields }
 }

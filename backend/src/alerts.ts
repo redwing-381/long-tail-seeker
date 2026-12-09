@@ -6,9 +6,16 @@ import { sendPush, type PushMessage } from './fcm.ts'
 import { deleteDevice, deviceTokensFor, insertIncident, watchersOf } from './store.ts'
 import type { Incident } from './types.ts'
 
-export type Dispatch = (inc: Incident, opts?: { runId?: string; owner?: string }) => Promise<{ stored: boolean; pushed: number }>
+export type Dispatch = (
+  inc: Incident,
+  opts?: { runId?: string; owner?: string },
+) => Promise<{ stored: boolean; pushed: number }>
 
-export function createDispatcher(db: DB, send: (m: PushMessage) => Promise<string> = sendPush, log = console): Dispatch {
+export function createDispatcher(
+  db: DB,
+  send: (m: PushMessage) => Promise<string> = sendPush,
+  log = console,
+): Dispatch {
   return async (inc, opts = {}) => {
     if (!insertIncident(db, inc, opts)) return { stored: false, pushed: 0 }
     const addresses = inc.replay ? (opts.owner ? [opts.owner] : []) : watchersOf(db, inc.mint)
@@ -32,7 +39,9 @@ export function createDispatcher(db: DB, send: (m: PushMessage) => Promise<strin
         }
       }),
     )
-    log.info(`[alert] ${inc.rule} ${inc.severity} ${inc.symbol} ${inc.replay ? '(replay) ' : ''}→ ${pushed}/${tokens.length} devices`)
+    log.info(
+      `[alert] ${inc.rule} ${inc.severity} ${inc.symbol} ${inc.replay ? '(replay) ' : ''}→ ${pushed}/${tokens.length} devices`,
+    )
     return { stored: true, pushed }
   }
 }

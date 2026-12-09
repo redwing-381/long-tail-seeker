@@ -17,21 +17,26 @@ export function issueNonce(db: DB): string {
 
 // Consumes the nonce (one use only). Returns false if unknown or older than ttl.
 export function consumeNonce(db: DB, nonce: string, ttlSeconds: number): boolean {
-  const row = db.prepare('delete from nonces where nonce = ? returning created_at').get(nonce) as { created_at: number } | undefined
+  const row = db.prepare('delete from nonces where nonce = ? returning created_at').get(nonce) as
+    { created_at: number } | undefined
   return !!row && now() - row.created_at <= ttlSeconds * 1000
 }
 
 export function createSession(db: DB, address: string, days: number): { token: string; expiresAt: number } {
   const token = randomBytes(32).toString('base64url')
   const expiresAt = now() + days * 86_400_000
-  db.prepare('insert into sessions (token, address, created_at, expires_at) values (?, ?, ?, ?)').run(token, address, now(), expiresAt)
+  db.prepare('insert into sessions (token, address, created_at, expires_at) values (?, ?, ?, ?)').run(
+    token,
+    address,
+    now(),
+    expiresAt,
+  )
   return { token, expiresAt }
 }
 
 export function sessionAddress(db: DB, token: string): string | null {
   const row = db.prepare('select address, expires_at from sessions where token = ?').get(token) as
-    | { address: string; expires_at: number }
-    | undefined
+    { address: string; expires_at: number } | undefined
   return row && row.expires_at > now() ? row.address : null
 }
 
@@ -72,7 +77,9 @@ export function setWatches(db: DB, address: string, mints: string[]): void {
 }
 
 export function watchedMints(db: DB, address: string): string[] {
-  return (db.prepare('select mint from watches where address = ? order by created_at').all(address) as { mint: string }[]).map((r) => r.mint)
+  return (
+    db.prepare('select mint from watches where address = ? order by created_at').all(address) as { mint: string }[]
+  ).map((r) => r.mint)
 }
 
 export function allWatchedMints(db: DB): string[] {
@@ -80,7 +87,9 @@ export function allWatchedMints(db: DB): string[] {
 }
 
 export function watchersOf(db: DB, mint: string): string[] {
-  return (db.prepare('select address from watches where mint = ?').all(mint) as { address: string }[]).map((r) => r.address)
+  return (db.prepare('select address from watches where mint = ?').all(mint) as { address: string }[]).map(
+    (r) => r.address,
+  )
 }
 
 export function saveTokenRisk(db: DB, risk: TokenRisk): void {
@@ -92,8 +101,7 @@ export function saveTokenRisk(db: DB, risk: TokenRisk): void {
 
 export function loadTokenRisk(db: DB, mint: string): { risk: TokenRisk; updatedAt: number } | null {
   const row = db.prepare('select risk_json, updated_at from tokens where mint = ?').get(mint) as
-    | { risk_json: string; updated_at: number }
-    | undefined
+    { risk_json: string; updated_at: number } | undefined
   return row ? { risk: JSON.parse(row.risk_json) as TokenRisk, updatedAt: row.updated_at } : null
 }
 
@@ -181,7 +189,12 @@ export function incidentsForMint(db: DB, mint: string, owner: string, limit = 50
 
 // A user's feed: live incidents on tokens they watch, plus their own replay runs.
 // Cursor is the rowid of the last item seen (newest first).
-export function alertsFor(db: DB, address: string, cursor: number | null, limit = 30): { alerts: Incident[]; next: string | null } {
+export function alertsFor(
+  db: DB,
+  address: string,
+  cursor: number | null,
+  limit = 30,
+): { alerts: Incident[]; next: string | null } {
   const rows = db
     .prepare(
       `select rowid as rid, * from incidents

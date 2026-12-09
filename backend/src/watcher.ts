@@ -53,7 +53,12 @@ export class Watcher {
   }
 
   status() {
-    return { tokens: this.tokens.size, pools: this.pools.size, wsConnected: this.wsReady, subscribedPools: this.subscribed.size }
+    return {
+      tokens: this.tokens.size,
+      pools: this.pools.size,
+      wsConnected: this.wsReady,
+      subscribedPools: this.subscribed.size,
+    }
   }
 
   // Reconciles watched tokens with the database. Safe to call often.
@@ -75,7 +80,11 @@ export class Watcher {
     }
     const nextPools = new Map<string, PoolTrack>()
     for (const [mint, w] of this.tokens) {
-      for (const p of w.pools) nextPools.set(p.address, this.pools.get(p.address) ?? { mint, dex: p.dex, seenTx: new Set(), primed: false, reserveAt: Date.now() })
+      for (const p of w.pools)
+        nextPools.set(
+          p.address,
+          this.pools.get(p.address) ?? { mint, dex: p.dex, seenTx: new Set(), primed: false, reserveAt: Date.now() },
+        )
     }
     this.pools = nextPools
     this.updateSubscriptions()
@@ -144,7 +153,11 @@ export class Watcher {
       for (let i = 0; i < pools.length; i += 50) {
         const batch = pools.slice(i, i + 50)
         this.ws?.send(
-          JSON.stringify({ command: 'message', identifier: IDENTIFIER, data: JSON.stringify({ 'network_id:pool_addresses': batch.map((p) => `solana:${p}`), action }) }),
+          JSON.stringify({
+            command: 'message',
+            identifier: IDENTIFIER,
+            data: JSON.stringify({ 'network_id:pool_addresses': batch.map((p) => `solana:${p}`), action }),
+          }),
         )
       }
     }
@@ -173,11 +186,21 @@ export class Watcher {
           // If our reserve snapshot was taken after the pull, add the pull back to get the size before it.
           const snap = w.state.poolReserveUsd.get(pool)
           if (snap !== undefined && track.reserveAt > e.at) w.state.poolReserveUsd.set(pool, snap + e.usd)
-          const ev: LiquidityEvent = { kind: 'liquidity', pool, tx: e.tx, from: e.from, side: 'remove', usd: e.usd, at: e.at }
+          const ev: LiquidityEvent = {
+            kind: 'liquidity',
+            pool,
+            tx: e.tx,
+            from: e.from,
+            side: 'remove',
+            usd: e.usd,
+            at: e.at,
+          }
           for (const inc of detect(w.state, ev)) void this.dispatch(inc)
         }
       } catch (e) {
-        this.log.warn(`[watcher] liquidity poll ${pool.slice(0, 6)}…: ${e instanceof Error ? e.message.slice(0, 120) : e}`)
+        this.log.warn(
+          `[watcher] liquidity poll ${pool.slice(0, 6)}…: ${e instanceof Error ? e.message.slice(0, 120) : e}`,
+        )
       }
     }
   }

@@ -11,7 +11,9 @@ export const config = {
   // On Railway, a volume's mount path is set automatically; keep the database there.
   dbPath:
     process.env.DB_PATH ??
-    (process.env.RAILWAY_VOLUME_MOUNT_PATH ? `${process.env.RAILWAY_VOLUME_MOUNT_PATH}/exit-alarm.db` : './data/exit-alarm.db'),
+    (process.env.RAILWAY_VOLUME_MOUNT_PATH
+      ? `${process.env.RAILWAY_VOLUME_MOUNT_PATH}/exit-alarm.db`
+      : './data/exit-alarm.db'),
   siwsDomain: process.env.SIWS_DOMAIN ?? 'long-tail-seeker',
   sessionDays: num('SESSION_DAYS', 30),
   nonceTtlSeconds: 300,

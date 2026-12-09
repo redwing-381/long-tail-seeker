@@ -37,7 +37,10 @@ ws.onmessage = (ev) => {
       JSON.stringify({
         command: 'message',
         identifier,
-        data: JSON.stringify({ 'network_id:pool_addresses': pools.map((p) => `solana:${p.address}`), action: 'set_pools' }),
+        data: JSON.stringify({
+          'network_id:pool_addresses': pools.map((p) => `solana:${p.address}`),
+          action: 'set_pools',
+        }),
       }),
     )
   }

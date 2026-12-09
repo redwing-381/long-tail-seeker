@@ -32,7 +32,13 @@ describe('checkSiws', () => {
   it('accepts a correctly signed message and returns its nonce', () => {
     const w = wallet()
     const m = message(w.address, 'abc123')
-    const r = checkSiws({ address: w.address, signedMessage: m, signature: w.signBytes(m), expectedDomain: 'long-tail-seeker', now })
+    const r = checkSiws({
+      address: w.address,
+      signedMessage: m,
+      signature: w.signBytes(m),
+      expectedDomain: 'long-tail-seeker',
+      now,
+    })
     assert.ok(r.ok)
     assert.equal(r.ok && r.fields.nonce, 'abc123')
   })
@@ -40,7 +46,13 @@ describe('checkSiws', () => {
     const w = wallet()
     const other = wallet()
     const m = message(w.address, 'abc123')
-    const r = checkSiws({ address: w.address, signedMessage: m, signature: other.signBytes(m), expectedDomain: 'long-tail-seeker', now })
+    const r = checkSiws({
+      address: w.address,
+      signedMessage: m,
+      signature: other.signBytes(m),
+      expectedDomain: 'long-tail-seeker',
+      now,
+    })
     assert.deepEqual(r, { ok: false, reason: 'Bad signature' })
   })
   it('rejects the wrong domain, a mismatched address and an expired message', () => {
@@ -48,7 +60,13 @@ describe('checkSiws', () => {
     const bad = (m: Uint8Array, address = w.address) =>
       checkSiws({ address, signedMessage: m, signature: w.signBytes(m), expectedDomain: 'long-tail-seeker', now })
     assert.equal((bad(message(w.address, 'n', 'evil.example')) as { reason: string }).reason, 'Wrong sign-in domain')
-    assert.equal((bad(message(w.address, 'n'), wallet().address) as { reason: string }).reason, 'Address does not match the signed message')
-    assert.equal((bad(message(w.address, 'n', 'long-tail-seeker', '2026-12-08T15:59:00Z')) as { reason: string }).reason, 'Sign-in message expired')
+    assert.equal(
+      (bad(message(w.address, 'n'), wallet().address) as { reason: string }).reason,
+      'Address does not match the signed message',
+    )
+    assert.equal(
+      (bad(message(w.address, 'n', 'long-tail-seeker', '2026-12-08T15:59:00Z')) as { reason: string }).reason,
+      'Sign-in message expired',
+    )
   })
 })

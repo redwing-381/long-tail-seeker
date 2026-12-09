@@ -4,7 +4,11 @@ import { tokenData, tokenInfo, topHolders, type PoolSummary } from './cg-data.ts
 import { newTokenState, type HolderState, type TokenState } from './detector.ts'
 
 export async function buildTokenState(mint: string): Promise<{ state: TokenState; pools: PoolSummary[] }> {
-  const [data, info, holders] = await Promise.all([tokenData(mint), tokenInfo(mint), topHolders(mint, 20).catch(() => [])])
+  const [data, info, holders] = await Promise.all([
+    tokenData(mint),
+    tokenInfo(mint),
+    topHolders(mint, 20).catch(() => []),
+  ])
   const devBalance =
     info.devHoldingPct !== null && data.totalSupply !== null ? (info.devHoldingPct / 100) * data.totalSupply : null
   // Labelled holders are pools/programs (e.g. "LP"); the developer is handled by R1.
@@ -18,7 +22,9 @@ export async function buildTokenState(mint: string): Promise<{ state: TokenState
     devAddress: info.devAddress,
     devBalance,
     holders: people,
-    poolReserveUsd: Object.fromEntries(pools.filter((p) => p.reserveUsd !== null).map((p) => [p.address, p.reserveUsd as number])),
+    poolReserveUsd: Object.fromEntries(
+      pools.filter((p) => p.reserveUsd !== null).map((p) => [p.address, p.reserveUsd as number]),
+    ),
   })
   return { state, pools }
 }

@@ -35,7 +35,10 @@ export function buildTokenRisk(token: TokenData, info: TokenInfo, holding?: Hold
 
   const pools = token.topPools.slice(0, config.maxPoolsPerToken)
   const lpCovered = pools.some((p) => DEXES_WITH_LIQUIDITY_EVENTS.has(p.dex))
-  if (pools.length > 0 && !lpCovered) reasons.push('Liquidity-pull alerts are not available for this DEX yet (CoinGecko tracks PumpSwap and Meteora DAMM v2)')
+  if (pools.length > 0 && !lpCovered)
+    reasons.push(
+      'Liquidity-pull alerts are not available for this DEX yet (CoinGecko tracks PumpSwap and Meteora DAMM v2)',
+    )
   if (pools.length === 0) reasons.push('No pool found: nothing to watch')
 
   const liquidityUsd = token.totalReserveUsd

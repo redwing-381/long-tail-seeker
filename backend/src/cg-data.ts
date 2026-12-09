@@ -22,12 +22,24 @@ const stripNet = (id: string) => id.replace(/^solana_/, '')
 
 // ---- wallet ----
 
-export type Holding = { mint: string; symbol: string; name: string; balance: number | null; priceUsd: number | null; valueUsd: number | null }
+export type Holding = {
+  mint: string
+  symbol: string
+  name: string
+  balance: number | null
+  priceUsd: number | null
+  valueUsd: number | null
+}
 
 export async function walletHoldings(address: string, limit = 50): Promise<Holding[]> {
   type R = { data: { attributes: { balances: Record<string, unknown>[] } } }
   const res = await cached(`bal:${address}`, 60_000, () =>
-    cg<R>(`/onchain/wallets/${address}/balances`, { networks: NET, token_type: 'non_native', sort: 'value_usd_desc', per_page: limit }),
+    cg<R>(`/onchain/wallets/${address}/balances`, {
+      networks: NET,
+      token_type: 'non_native',
+      sort: 'value_usd_desc',
+      per_page: limit,
+    }),
   )
   return res.data.attributes.balances.slice(0, limit).map((b) => {
     const decimals = n(b.decimals) ?? 0
@@ -60,9 +72,14 @@ export type TokenData = {
 }
 
 export async function tokenData(mint: string): Promise<TokenData> {
-  type Pool = { attributes: { address: string; name: string; reserve_in_usd: string }; relationships: { dex: { data: { id: string } } } }
+  type Pool = {
+    attributes: { address: string; name: string; reserve_in_usd: string }
+    relationships: { dex: { data: { id: string } } }
+  }
   type R = { data: { attributes: Record<string, unknown> }; included?: (Pool & { type: string })[] }
-  const res = await cached(`tok:${mint}`, 60_000, () => cg<R>(`/onchain/networks/${NET}/tokens/${mint}`, { include: 'top_pools' }))
+  const res = await cached(`tok:${mint}`, 60_000, () =>
+    cg<R>(`/onchain/networks/${NET}/tokens/${mint}`, { include: 'top_pools' }),
+  )
   const a = res.data.attributes
   return {
     mint,
@@ -98,7 +115,13 @@ export type TokenInfo = {
 const yesNo = (v: unknown): boolean | null => (v === 'yes' ? true : v === 'no' ? false : null)
 
 export async function tokenInfo(mint: string): Promise<TokenInfo> {
-  type R = { data: { attributes: Record<string, unknown> & { holders?: { count?: number; distribution_percentage?: { top_10?: string } | null } } } }
+  type R = {
+    data: {
+      attributes: Record<string, unknown> & {
+        holders?: { count?: number; distribution_percentage?: { top_10?: string } | null }
+      }
+    }
+  }
   const res = await cached(`info:${mint}`, 5 * 60_000, () => cg<R>(`/onchain/networks/${NET}/tokens/${mint}/info`))
   const a = res.data.attributes
   return {
@@ -115,9 +138,18 @@ export async function tokenInfo(mint: string): Promise<TokenInfo> {
 export type Holder = { address: string; amount: number; pct: number | null; label: string | null }
 
 export async function topHolders(mint: string, count = 10): Promise<Holder[]> {
-  type R = { data: { attributes: { holders: { address: string; amount: string; percentage: string; label?: string | null }[] } } }
-  const res = await cached(`holders:${mint}`, 5 * 60_000, () => cg<R>(`/onchain/networks/${NET}/tokens/${mint}/top_holders`, { holders: count }))
-  return res.data.attributes.holders.map((h) => ({ address: h.address, amount: Number(h.amount), pct: n(h.percentage), label: h.label ?? null }))
+  type R = {
+    data: { attributes: { holders: { address: string; amount: string; percentage: string; label?: string | null }[] } }
+  }
+  const res = await cached(`holders:${mint}`, 5 * 60_000, () =>
+    cg<R>(`/onchain/networks/${NET}/tokens/${mint}/top_holders`, { holders: count }),
+  )
+  return res.data.attributes.holders.map((h) => ({
+    address: h.address,
+    amount: Number(h.amount),
+    pct: n(h.percentage),
+    label: h.label ?? null,
+  }))
 }
 
 // ---- pools ----
@@ -130,7 +162,10 @@ export async function poolReserveUsd(pool: string): Promise<number | null> {
 
 export type RawLiquidityEvent = { tx: string; from: string; kind: 'add' | 'remove'; usd: number; at: number }
 
-export async function liquidityEvents(pool: string, opts: { kind?: 'add' | 'remove'; minUsd?: number; perPage?: number; cursor?: string } = {}) {
+export async function liquidityEvents(
+  pool: string,
+  opts: { kind?: 'add' | 'remove'; minUsd?: number; perPage?: number; cursor?: string } = {},
+) {
   type R = { data: { attributes: Record<string, string> }[]; meta?: { next_cursor: string | null } }
   const res = await cg<R>(`/onchain/networks/${NET}/pools/${pool}/liquidity_events`, {
     kind: opts.kind,
@@ -158,7 +193,12 @@ export async function tradesInRange(pool: string, from: string, to: string, maxP
   for (let page = 0; page < maxPages; page++) {
     // The endpoint wants UNIX seconds or minute-precision ISO; send seconds.
     const sec = (iso: string) => Math.floor(Date.parse(iso) / 1000)
-    const res = await cg<R>(`/onchain/networks/${NET}/pools/${pool}/trades/range`, { from: sec(from), to: sec(to), per_page: 300, cursor })
+    const res = await cg<R>(`/onchain/networks/${NET}/pools/${pool}/trades/range`, {
+      from: sec(from),
+      to: sec(to),
+      per_page: 300,
+      cursor,
+    })
     for (const t of res.data) {
       const a = t.attributes
       const side = a.kind === 'sell' ? 'sell' : 'buy'

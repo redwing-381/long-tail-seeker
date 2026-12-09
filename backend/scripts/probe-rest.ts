@@ -40,7 +40,9 @@ for (const p of liqPools) {
   )
   for (const e of ev?.data ?? []) {
     const a = e.attributes
-    console.log(`      ${a.block_timestamp} ${a.kind} $${Number(a.volume_in_usd).toFixed(0)} from ${a.tx_from_address?.slice(0, 6)}… tx ${a.tx_hash?.slice(0, 10)}…`)
+    console.log(
+      `      ${a.block_timestamp} ${a.kind} $${Number(a.volume_in_usd).toFixed(0)} from ${a.tx_from_address?.slice(0, 6)}… tx ${a.tx_hash?.slice(0, 10)}…`,
+    )
   }
   if (ev && ev.data.length === 0) console.log('      (no events)')
 }
@@ -60,7 +62,15 @@ if (sample) {
   )
   if (info) {
     const a = info.data.attributes
-    const pick = ['symbol', 'developer_address', 'developer_holding_percentage', 'mint_authority', 'freeze_authority', 'gt_score', 'is_honeypot']
+    const pick = [
+      'symbol',
+      'developer_address',
+      'developer_holding_percentage',
+      'mint_authority',
+      'freeze_authority',
+      'gt_score',
+      'is_honeypot',
+    ]
     console.log('     ', JSON.stringify(Object.fromEntries(pick.map((k) => [k, a[k]]))))
     console.log('      holders:', JSON.stringify(a.holders))
   }

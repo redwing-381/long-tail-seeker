@@ -5,8 +5,19 @@ import * as store from '../src/store.ts'
 import type { Incident } from '../src/types.ts'
 
 const inc = (over: Partial<Incident> = {}): Incident => ({
-  id: `id-${Math.random()}`, mint: 'MintA', symbol: 'A', pool: 'P', rule: 'LP_REMOVE', severity: 'critical',
-  title: 't', body: 'b', txSignature: 'sig', at: '2026-12-08T15:35:20Z', replay: false, source: 's', ...over,
+  id: `id-${Math.random()}`,
+  mint: 'MintA',
+  symbol: 'A',
+  pool: 'P',
+  rule: 'LP_REMOVE',
+  severity: 'critical',
+  title: 't',
+  body: 'b',
+  txSignature: 'sig',
+  at: '2026-12-08T15:35:20Z',
+  replay: false,
+  source: 's',
+  ...over,
 })
 
 describe('store', () => {
@@ -38,14 +49,23 @@ describe('store', () => {
     store.insertIncident(db, inc({ txSignature: 's2', mint: 'MintB' }))
     store.insertIncident(db, inc({ txSignature: 's3', replay: true }), { runId: 'r', owner: 'Bob' })
     store.insertIncident(db, inc({ txSignature: 's4', replay: true }), { runId: 'r', owner: 'Alice' })
-    const sigs = store.alertsFor(db, 'Alice', null).alerts.map((a) => a.txSignature).sort()
+    const sigs = store
+      .alertsFor(db, 'Alice', null)
+      .alerts.map((a) => a.txSignature)
+      .sort()
     assert.deepEqual(sigs, ['s1', 's4'])
   })
   it("shows a token's live incidents and the caller's own replays, newest run only", () => {
     const db = openDb(':memory:')
     store.insertIncident(db, inc({ txSignature: 'live' }))
-    store.insertIncident(db, inc({ txSignature: 'rep', replay: true, title: 'old run' }), { runId: 'r1', owner: 'Alice' })
-    store.insertIncident(db, inc({ txSignature: 'rep', replay: true, title: 'new run' }), { runId: 'r2', owner: 'Alice' })
+    store.insertIncident(db, inc({ txSignature: 'rep', replay: true, title: 'old run' }), {
+      runId: 'r1',
+      owner: 'Alice',
+    })
+    store.insertIncident(db, inc({ txSignature: 'rep', replay: true, title: 'new run' }), {
+      runId: 'r2',
+      owner: 'Alice',
+    })
     store.insertIncident(db, inc({ txSignature: 'bob', replay: true }), { runId: 'r3', owner: 'Bob' })
     const events = store.incidentsForMint(db, 'MintA', 'Alice')
     assert.deepEqual(events.map((e) => e.txSignature).sort(), ['live', 'rep'])
@@ -57,7 +77,13 @@ describe('store', () => {
     for (let i = 0; i < 5; i++) store.insertIncident(db, inc({ txSignature: `s${i}` }))
     const p1 = store.alertsFor(db, 'Alice', null, 2)
     const p2 = store.alertsFor(db, 'Alice', Number(p1.next), 2)
-    assert.deepEqual(p1.alerts.map((a) => a.txSignature), ['s4', 's3'])
-    assert.deepEqual(p2.alerts.map((a) => a.txSignature), ['s2', 's1'])
+    assert.deepEqual(
+      p1.alerts.map((a) => a.txSignature),
+      ['s4', 's3'],
+    )
+    assert.deepEqual(
+      p2.alerts.map((a) => a.txSignature),
+      ['s2', 's1'],
+    )
   })
 })

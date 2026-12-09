@@ -34,7 +34,15 @@ for (const p of pools) {
     const to = new Date(Math.min(lastPull + 5 * 60_000, Date.now() - 60_000)).toISOString()
     const mint = p.relationships.base_token.data.id.replace(/^solana_/, '')
     const { incidents } = await dryRun({ id: 'x', title: '', summary: '', mint, pool: p.attributes.address, from, to })
-    found.push({ name: p.attributes.name, mint, pool: p.attributes.address, from, to, n: incidents.length, rules: incidents.map((i) => `${i.rule}:${i.severity}`).join(',') })
+    found.push({
+      name: p.attributes.name,
+      mint,
+      pool: p.attributes.address,
+      from,
+      to,
+      n: incidents.length,
+      rules: incidents.map((i) => `${i.rule}:${i.severity}`).join(','),
+    })
     console.log(`  ${p.attributes.name}: ${incidents.length} incidents [${incidents.map((i) => i.rule).join(', ')}]`)
   } catch (e) {
     console.log(`  skip ${p.attributes.name}: ${e instanceof CoinGeckoError ? e.status : String(e).slice(0, 80)}`)

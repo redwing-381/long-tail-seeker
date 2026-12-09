@@ -11,7 +11,12 @@ const STABLES = new Set([
   'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', // USDT
 ])
 
-export async function riskForMint(db: DB, mint: string, holding?: Holding, maxAgeMs = RISK_MAX_AGE_MS): Promise<TokenRisk> {
+export async function riskForMint(
+  db: DB,
+  mint: string,
+  holding?: Holding,
+  maxAgeMs = RISK_MAX_AGE_MS,
+): Promise<TokenRisk> {
   const cached = loadTokenRisk(db, mint)
   if (cached && Date.now() - cached.updatedAt < maxAgeMs && !holding) return cached.risk
   const [data, info] = await Promise.all([tokenData(mint), tokenInfo(mint)])
@@ -45,7 +50,11 @@ export async function addToken(db: DB, address: string, mint: string): Promise<T
 }
 
 export async function removeToken(db: DB, address: string, mint: string): Promise<void> {
-  setWatches(db, address, watchedMints(db, address).filter((m) => m !== mint))
+  setWatches(
+    db,
+    address,
+    watchedMints(db, address).filter((m) => m !== mint),
+  )
 }
 
 export async function watchList(db: DB, address: string): Promise<TokenRisk[]> {

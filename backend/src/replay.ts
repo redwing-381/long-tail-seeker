@@ -43,7 +43,8 @@ export async function loadScenario(s: Scenario): Promise<{ events: ChainEvent[];
   for (let page = 0; page < 10; page++) {
     const res = await liquidityEvents(s.pool, { minUsd: 50, perPage: 50, cursor })
     for (const e of res.events) {
-      if (e.at >= fromMs && e.at <= toMs) liq.push({ kind: 'liquidity', pool: s.pool, tx: e.tx, from: e.from, side: e.kind, usd: e.usd, at: e.at })
+      if (e.at >= fromMs && e.at <= toMs)
+        liq.push({ kind: 'liquidity', pool: s.pool, tx: e.tx, from: e.from, side: e.kind, usd: e.usd, at: e.at })
     }
     const oldest = res.events.at(-1)?.at ?? 0
     if (!res.next || oldest < fromMs) break
@@ -53,9 +54,20 @@ export async function loadScenario(s: Scenario): Promise<{ events: ChainEvent[];
   // (Trades also move reserves; this is an estimate and pct values say so in the app.)
   const now = await poolReserveUsd(s.pool)
   const reserveBefore =
-    now === null ? null : liq.reduce((r, e) => (e.kind === 'liquidity' ? r + (e.side === 'remove' ? e.usd : -e.usd) : r), now)
+    now === null
+      ? null
+      : liq.reduce((r, e) => (e.kind === 'liquidity' ? r + (e.side === 'remove' ? e.usd : -e.usd) : r), now)
   const events: ChainEvent[] = [
-    ...trades.map((t): ChainEvent => ({ kind: 'trade', pool: s.pool, tx: t.tx, from: t.from, side: t.side, baseAmount: t.baseAmount, usd: t.usd, at: t.at })),
+    ...trades.map((t): ChainEvent => ({
+      kind: 'trade',
+      pool: s.pool,
+      tx: t.tx,
+      from: t.from,
+      side: t.side,
+      baseAmount: t.baseAmount,
+      usd: t.usd,
+      at: t.at,
+    })),
     ...liq,
   ].sort((a, b) => a.at - b.at)
   return { events, reserveBefore: reserveBefore === null ? null : Math.max(reserveBefore, 0) }
@@ -70,7 +82,11 @@ export async function dryRun(s: Scenario): Promise<{ events: number; incidents: 
   return { events: events.length, incidents }
 }
 
-function prepareState(state: Awaited<ReturnType<typeof buildTokenState>>['state'], s: Scenario, reserveBefore: number | null) {
+function prepareState(
+  state: Awaited<ReturnType<typeof buildTokenState>>['state'],
+  s: Scenario,
+  reserveBefore: number | null,
+) {
   state.devBalance = s.devBalanceAtStart ?? null // today's balance says nothing about the past
   state.poolReserveUsd.clear()
   if (reserveBefore !== null) state.poolReserveUsd.set(s.pool, reserveBefore)

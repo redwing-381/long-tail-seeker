@@ -144,7 +144,8 @@ export function buildRouter(deps: AppDeps): Router {
     async (ctx) => {
       const b = obj(ctx.body)
       const amount = str(b, 'amount', 40)
-      if (!/^\d+$/.test(amount) || amount === '0') throw new HttpError(400, '"amount" must be a positive integer in base units')
+      if (!/^\d+$/.test(amount) || amount === '0')
+        throw new HttpError(400, '"amount" must be a positive integer in base units')
       const outMint = mintParam(str(b, 'outMint', 64))
       return await exitQuote({ mint: mintParam(str(b, 'mint', 64)), amount, outMint, taker: ctx.address! })
     },
@@ -155,7 +156,10 @@ export function buildRouter(deps: AppDeps): Router {
     '/v1/exit/execute',
     async (ctx) => {
       const b = obj(ctx.body)
-      return await exitExecute({ signedTransaction: str(b, 'signedTransaction', 4096), requestId: str(b, 'requestId', 256) })
+      return await exitExecute({
+        signedTransaction: str(b, 'signedTransaction', 4096),
+        requestId: str(b, 'requestId', 256),
+      })
     },
     { auth: true },
   )
@@ -212,11 +216,14 @@ export function createApp(deps: AppDeps) {
       send(res, 200, (await m.route.handler(ctx)) ?? { ok: true })
     } catch (e) {
       if (e instanceof HttpError) return send(res, e.status, { error: e.message })
-      if (e instanceof ExitError) return send(res, e.code === 'UPSTREAM' ? 502 : 422, { error: e.message, code: e.code })
+      if (e instanceof ExitError)
+        return send(res, e.code === 'UPSTREAM' ? 502 : 422, { error: e.message, code: e.code })
       if (e instanceof CoinGeckoError) {
         // Never echo upstream bodies verbatim; they can include request details.
         const status = e.status === 404 ? 404 : e.status === 429 ? 503 : 502
-        return send(res, status, { error: e.status === 404 ? 'Token not found on GeckoTerminal' : 'Market data is unavailable right now' })
+        return send(res, status, {
+          error: e.status === 404 ? 'Token not found on GeckoTerminal' : 'Market data is unavailable right now',
+        })
       }
       console.error('[http] unexpected error', e)
       send(res, 500, { error: 'Something went wrong' })

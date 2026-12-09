@@ -41,7 +41,12 @@ export class ExitError extends Error {
 }
 
 // amount is in the token's smallest unit (raw), as a string.
-export async function exitQuote(opts: { mint: string; amount: string; outMint: string; taker: string }): Promise<{ quote: ExitQuote; swapTx: string }> {
+export async function exitQuote(opts: {
+  mint: string
+  amount: string
+  outMint: string
+  taker: string
+}): Promise<{ quote: ExitQuote; swapTx: string }> {
   const url = new URL(`${BASE}/order`)
   url.searchParams.set('inputMint', opts.mint)
   url.searchParams.set('outputMint', opts.outMint)
@@ -51,10 +56,15 @@ export async function exitQuote(opts: { mint: string; amount: string; outMint: s
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
   if (!res.ok || body.errorCode || body.error) {
     const message = String(body.errorMessage ?? body.error ?? `Jupiter ${res.status}`)
-    const code: ExitErrorCode = /insufficient/i.test(message) ? 'INSUFFICIENT_FUNDS' : /route|liquidity|no.*found/i.test(message) ? 'NO_ROUTE' : 'UPSTREAM'
+    const code: ExitErrorCode = /insufficient/i.test(message)
+      ? 'INSUFFICIENT_FUNDS'
+      : /route|liquidity|no.*found/i.test(message)
+        ? 'NO_ROUTE'
+        : 'UPSTREAM'
     throw new ExitError(code, message)
   }
-  if (typeof body.transaction !== 'string' || !body.transaction) throw new ExitError('NO_ROUTE', 'No exit route for this token right now')
+  if (typeof body.transaction !== 'string' || !body.transaction)
+    throw new ExitError('NO_ROUTE', 'No exit route for this token right now')
   const plan = Array.isArray(body.routePlan) ? (body.routePlan as { swapInfo?: { label?: string } }[]) : []
   return {
     swapTx: body.transaction,
@@ -88,4 +98,5 @@ export async function exitExecute(opts: { signedTransaction: string; requestId: 
   }
 }
 
-const num = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null)
+const num = (v: unknown): number | null =>
+  v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null

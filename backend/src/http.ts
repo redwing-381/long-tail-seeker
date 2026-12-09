@@ -80,7 +80,8 @@ export function obj(body: unknown): Record<string, unknown> {
 }
 export function str(o: Record<string, unknown>, key: string, max = 4096): string {
   const v = o[key]
-  if (typeof v !== 'string' || v.length === 0 || v.length > max) throw new HttpError(400, `"${key}" must be a non-empty string`)
+  if (typeof v !== 'string' || v.length === 0 || v.length > max)
+    throw new HttpError(400, `"${key}" must be a non-empty string`)
   return v
 }
 

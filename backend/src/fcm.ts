@@ -25,7 +25,11 @@ let projectId: string | undefined
 
 function init(): { auth: JWT; projectId: string } {
   if (!auth || !projectId) {
-    const credentials = JSON.parse(readServiceAccount()) as { project_id: string; client_email: string; private_key: string }
+    const credentials = JSON.parse(readServiceAccount()) as {
+      project_id: string
+      client_email: string
+      private_key: string
+    }
     projectId = credentials.project_id
     auth = new JWT({ email: credentials.client_email, key: credentials.private_key, scopes: [SCOPE] })
   }

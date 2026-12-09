@@ -11,10 +11,14 @@ import type { Incident } from '../src/types.ts'
 
 const db = openDb(':memory:')
 const pushes: { token: string; title: string }[] = []
-const dispatch = createDispatcher(db, async (m) => {
-  pushes.push({ token: m.token, title: m.title })
-  return 'msg-id'
-}, { info() {}, warn() {} } as unknown as Console)
+const dispatch = createDispatcher(
+  db,
+  async (m) => {
+    pushes.push({ token: m.token, title: m.title })
+    return 'msg-id'
+  },
+  { info() {}, warn() {} } as unknown as Console,
+)
 const app = createApp({ db, dispatch })
 let base = ''
 
@@ -113,9 +117,20 @@ describe('API', () => {
     assert.equal((await call('POST', '/v1/devices', { pushToken: 'device-1', platform: 'android' }, s)).status, 200)
     store.setWatches(db, w.address, ['MintZ'])
     const inc: Incident = {
-      id: 'inc-1', mint: 'MintZ', symbol: 'Z', pool: 'P', rule: 'LP_REMOVE', severity: 'critical',
-      title: '⚠ Z: 85% of liquidity pulled', body: 'b', amountUsd: 85_000, pct: 85, txSignature: 'sigZ',
-      at: new Date().toISOString(), replay: false, source: 'GeckoTerminal',
+      id: 'inc-1',
+      mint: 'MintZ',
+      symbol: 'Z',
+      pool: 'P',
+      rule: 'LP_REMOVE',
+      severity: 'critical',
+      title: '⚠ Z: 85% of liquidity pulled',
+      body: 'b',
+      amountUsd: 85_000,
+      pct: 85,
+      txSignature: 'sigZ',
+      at: new Date().toISOString(),
+      replay: false,
+      source: 'GeckoTerminal',
     }
     assert.deepEqual(await dispatch(inc), { stored: true, pushed: 1 })
     assert.deepEqual(await dispatch(inc), { stored: false, pushed: 0 }, 'duplicate tx is not pushed twice')

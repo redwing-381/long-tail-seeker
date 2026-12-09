@@ -9,15 +9,35 @@ const POOL = 'Poo1111111111111111111111111111111111111111'
 const T0 = Date.parse('2026-12-08T15:00:00Z')
 
 const sell = (from: string, baseAmount: number, usd: number, at = T0, tx = `tx-${Math.random()}`): TradeEvent => ({
-  kind: 'trade', pool: POOL, tx, from, side: 'sell', baseAmount, usd, at,
+  kind: 'trade',
+  pool: POOL,
+  tx,
+  from,
+  side: 'sell',
+  baseAmount,
+  usd,
+  at,
 })
-const remove = (usd: number, from = 'Someone1111111111111111111111111111111111111', tx = `lq-${Math.random()}`): LiquidityEvent => ({
-  kind: 'liquidity', pool: POOL, tx, from, side: 'remove', usd, at: T0,
+const remove = (
+  usd: number,
+  from = 'Someone1111111111111111111111111111111111111',
+  tx = `lq-${Math.random()}`,
+): LiquidityEvent => ({
+  kind: 'liquidity',
+  pool: POOL,
+  tx,
+  from,
+  side: 'remove',
+  usd,
+  at: T0,
 })
 
 const state = () =>
   newTokenState({
-    mint: 'Mint', symbol: 'XYZ', devAddress: DEV, devBalance: 1_000_000,
+    mint: 'Mint',
+    symbol: 'XYZ',
+    devAddress: DEV,
+    devBalance: 1_000_000,
     holders: [{ address: WHALE, rank: 2, balance: 500_000 }],
     poolReserveUsd: { [POOL]: 100_000 },
   })

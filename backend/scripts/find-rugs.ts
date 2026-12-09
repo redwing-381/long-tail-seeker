@@ -22,17 +22,24 @@ console.log(`${candidates.length} PumpSwap/Meteora DAMM v2 pools among ${pages} 
 
 for (const p of candidates) {
   try {
-    const res = await cg<{ data: LiqEvent[] }>(`/onchain/networks/solana/pools/${p.attributes.address}/liquidity_events`, {
-      kind: 'remove',
-      volume_in_usd_greater_than: minUsd,
-      per_page: 5,
-    })
+    const res = await cg<{ data: LiqEvent[] }>(
+      `/onchain/networks/solana/pools/${p.attributes.address}/liquidity_events`,
+      {
+        kind: 'remove',
+        volume_in_usd_greater_than: minUsd,
+        per_page: 5,
+      },
+    )
     if (res.data.length === 0) continue
     const reserve = Number(p.attributes.reserve_in_usd).toFixed(0)
-    console.log(`\n${p.attributes.name}  pool ${p.attributes.address}  created ${p.attributes.pool_created_at}  reserve now $${reserve}`)
+    console.log(
+      `\n${p.attributes.name}  pool ${p.attributes.address}  created ${p.attributes.pool_created_at}  reserve now $${reserve}`,
+    )
     for (const e of res.data) {
       const a = e.attributes
-      console.log(`  ${a.block_timestamp} remove $${Number(a.volume_in_usd).toFixed(0)} by ${a.tx_from_address} tx ${a.tx_hash}`)
+      console.log(
+        `  ${a.block_timestamp} remove $${Number(a.volume_in_usd).toFixed(0)} by ${a.tx_from_address} tx ${a.tx_hash}`,
+      )
     }
   } catch (e) {
     console.log(`skip ${p.attributes.name}: ${e instanceof CoinGeckoError ? e.status : e}`)

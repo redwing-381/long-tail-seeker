@@ -4,11 +4,26 @@ import type { TokenData, TokenInfo } from '../src/cg-data.ts'
 import { buildTokenRisk } from '../src/risk.ts'
 
 const token = (over: Partial<TokenData> = {}): TokenData => ({
-  mint: 'M', symbol: 'XYZ', name: 'Xyz', decimals: 6, imageUrl: null, priceUsd: 0.01, totalSupply: 1e9, totalReserveUsd: 250_000,
-  topPools: [{ address: 'P1', dex: 'pumpswap', reserveUsd: 250_000, name: 'XYZ / SOL' }], ...over,
+  mint: 'M',
+  symbol: 'XYZ',
+  name: 'Xyz',
+  decimals: 6,
+  imageUrl: null,
+  priceUsd: 0.01,
+  totalSupply: 1e9,
+  totalReserveUsd: 250_000,
+  topPools: [{ address: 'P1', dex: 'pumpswap', reserveUsd: 250_000, name: 'XYZ / SOL' }],
+  ...over,
 })
 const info = (over: Partial<TokenInfo> = {}): TokenInfo => ({
-  devAddress: 'Dev', devHoldingPct: 2, mintAuthorityLive: false, freezeAuthorityLive: false, top10Pct: 30, holderCount: 5000, gtScore: 70, ...over,
+  devAddress: 'Dev',
+  devHoldingPct: 2,
+  mintAuthorityLive: false,
+  freezeAuthorityLive: false,
+  top10Pct: 30,
+  holderCount: 5000,
+  gtScore: 70,
+  ...over,
 })
 
 describe('buildTokenRisk', () => {
@@ -25,7 +40,10 @@ describe('buildTokenRisk', () => {
     assert.ok(r.riskReasons.some((x) => x.includes('35%')))
   })
   it('is honest about coverage gaps', () => {
-    const r = buildTokenRisk(token({ topPools: [{ address: 'P', dex: 'raydium', reserveUsd: 1e6, name: '' }] }), info({ devAddress: null }))
+    const r = buildTokenRisk(
+      token({ topPools: [{ address: 'P', dex: 'raydium', reserveUsd: 1e6, name: '' }] }),
+      info({ devAddress: null }),
+    )
     assert.equal(r.coverage.devSell, false)
     assert.equal(r.coverage.lpRemove, false)
     assert.ok(r.riskReasons.some((x) => x.startsWith('Developer wallet unknown')))

@@ -142,7 +142,10 @@ function makeIncident(
 ): Incident {
   const replay = !!opts.replay
   return {
-    id: createHash('sha256').update(`${ev.tx}|${f.rule}|${opts.runId ?? ''}`).digest('hex').slice(0, 20),
+    id: createHash('sha256')
+      .update(`${ev.tx}|${f.rule}|${opts.runId ?? ''}`)
+      .digest('hex')
+      .slice(0, 20),
     mint: s.mint,
     symbol: s.symbol,
     pool: ev.pool,
@@ -163,4 +166,8 @@ const round2 = (x: number) => Math.round(x * 100) / 100
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
 export const fmtPct = (p: number) => `${p >= 10 ? Math.round(p) : Math.round(p * 10) / 10}%`
 export const fmtUsd = (u: number) =>
-  u >= 1_000_000 ? `$${(u / 1_000_000).toFixed(1)}M` : u >= 1000 ? `$${(u / 1000).toFixed(u >= 10_000 ? 0 : 1)}k` : `$${Math.round(u)}`
+  u >= 1_000_000
+    ? `$${(u / 1_000_000).toFixed(1)}M`
+    : u >= 1000
+      ? `$${(u / 1000).toFixed(u >= 10_000 ? 0 : 1)}k`
+      : `$${Math.round(u)}`

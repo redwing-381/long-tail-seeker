@@ -20,7 +20,10 @@ function apiKey(): string {
   return key
 }
 
-export async function cg<T = unknown>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
+export async function cg<T = unknown>(
+  path: string,
+  params: Record<string, string | number | undefined> = {},
+): Promise<T> {
   const url = new URL(BASE + path)
   for (const [k, v] of Object.entries(params)) if (v !== undefined) url.searchParams.set(k, String(v))
   const res = await fetch(url, { headers: { accept: 'application/json', 'x-cg-pro-api-key': apiKey() } })

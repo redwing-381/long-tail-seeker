@@ -117,14 +117,14 @@ Seeker / Android (Expo app, src/)            Backend (backend/, Node + TypeScrip
 Base URL: the backend (Railway in production, `adb reverse tcp:8787 tcp:8787` in development). JSON everywhere. `(auth)` means `Authorization: Bearer <session>`. Errors are `{ error, code? }` with a 4xx/5xx status.
 ```
 GET  /health                    → { ok, watcher }
-POST /v1/auth/siws/challenge    → { nonce, message, domain }        message = SIWS statement; domain = SIWS domain
+POST /v1/auth/siws/challenge    → { nonce, message, domain }        message = SIWS statement; domain = SIWS domain; nonce is alphanumeric (wallets require it)
 POST /v1/auth/siws/verify       { address, signedMessage, signature }  (both base64) → { session, address, expiresAt }
 POST /v1/devices                { pushToken, platform: "android" }          (auth)
 POST /v1/watch                  { wallet } → { tokens: TokenRisk[], skipped }  (auth; wallet must be the signed-in one; imports balances)
 GET  /v1/watch                  → { tokens: TokenRisk[] }                   (auth)
 POST /v1/watch/tokens           { mint } → { token: TokenRisk }             (auth; add by address, e.g. empty wallet)
 DELETE /v1/watch/tokens/:mint   → { ok }                                    (auth)
-GET  /v1/tokens/:mint           → TokenRisk & { events: Incident[] }        (auth)
+GET  /v1/tokens/:mint           → TokenRisk & { events: Incident[] }        (auth; live incidents plus your own replays)
 GET  /v1/alerts?cursor=         → { alerts: Alert[], next }                 (auth; newest first)
 POST /v1/exit/quote             { mint, amount, outMint } → { quote: ExitQuote, swapTx }   (auth; amount in base units; swapTx base64, unsigned)
 POST /v1/exit/execute           { signedTransaction, requestId } → { status, signature, error }   (auth)

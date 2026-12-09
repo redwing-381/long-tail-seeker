@@ -9,7 +9,7 @@ Read the relevant PRD section before touching a module.
 
 ## Stack
 - `src/`: the Expo app (Expo 58, RN 0.88, Expo Router; routes in `src/app`, features in `src/features`). From the official `expo-kit-wallet` template: `@solana/kit`, `@wallet-ui/react-native-kit` (MWA), HeroUI Native, Uniwind. It's a dev-client build, not Expo Go.
-- `backend/`: Node + TypeScript service (to be created). It holds the CoinGecko proxy, the watcher and detector, FCM push, the replay runner, and SQLite.
+- `backend/`: Node + TypeScript service. It holds the CoinGecko proxy, the watcher and detector, FCM push, the replay runner, and SQLite.
 - Interfaces: PRD §8. They're locked after the S1 spike; change them only by editing the PRD first.
 - Solana Mobile skills (docs) are in `.claude/skills/`. The CoinGecko skill and the CoinGecko docs MCP are installed at user level. Use them, and don't work from memory.
 
@@ -42,6 +42,7 @@ Read the relevant PRD section before touching a module.
 - **Never run a Gradle build and the emulator at the same time.** That crashed the emulator once. Run `cd android && ./gradlew --stop` after builds.
 - The emulator is `Medium_Phone_API_37.0`, with Fake Wallet installed.
 - Run loop:
+  0. `cd backend && npm run dev` (port 8787), then `adb reverse tcp:8787 tcp:8787` so the app reaches it as localhost
   1. `adb reverse tcp:8081 tcp:8081`
   2. `npx expo start --dev-client`
   3. Open the deep link `long-tail-seeker://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081`
@@ -51,6 +52,8 @@ Read the relevant PRD section before touching a module.
 ## Verified patterns (only code seen working)
 - Backend: `cd backend && npm test` (node:test), `npm run dev` (port 8787, watcher on), `npm run e2e` (throwaway wallet drives sign-in, add token and replay against a running server), `npm run dry-run -- <scenarioId>`, `npm run find:scenarios`.
 - MWA connect, devnet balance and Sign Message work against Fake Wallet (2026-12-07). Screenshots are in `docs/screenshots/`.
+- App against the local backend (2026-12-09): Fake Wallet sign-in → session → device registered → add token → token screen → demo replay → real push in the shade → tap opens the incident timeline. Screenshots `docs/screenshots/05`–`10`. The app's base URL is `EXPO_PUBLIC_API_URL` (default `http://localhost:8787`).
+- Driving Fake Wallet from adb: approve within a few seconds (script it). Android freezes the backgrounded app after ~60 s and MWA then times out.
 - FCM push end to end (2026-12-08): the app's `usePushRegistration` logs the device token in dev; `cd backend && npm run push:test -- <token>` delivers to the `exit-alerts` channel. Auth uses the `JWT` client from google-auth-library (the `keyFile` and `credentials` options are deprecated).
 
 ## Error → fix log
@@ -60,6 +63,10 @@ Read the relevant PRD section before touching a module.
 | `brew install --cask zulu@17` fails asking for sudo | The cask needs a password | Use the `brew install openjdk@17` formula |
 | FCM `SERVICE_NOT_AVAILABLE`, no push token | The app started before Google Play services was ready after a cold emulator boot | Force-stop the app and relaunch it a minute after boot |
 | "System UI isn't responding" on the emulator | Mac memory pressure | Tap Wait. Keep Gradle off while the emulator runs |
+| Fake Wallet stuck on "awaiting requests"; logcat `nonce must be at least 8 alphanumeric characters` | Backend nonce was base64url (`-`, `_`) | Nonces are hex now (`store.issueNonce`) |
+| Backend: "Signed message is not a Sign-In with Solana message" | `@wallet-ui/react-native-kit` 4.4 TextEncodes MWA's base64 `signed_message`/`signature` instead of decoding | `signInFieldToBase64` in `use-session.ts` passes base64 text through |
+| MWA `TimeoutException: Timed out waiting for response` | Wallet approval took >60 s; Android froze the backgrounded app | Approve faster; retry |
+| Uniwind classes on a `Pressable` (padding, border colour) don't apply | Pressable styling quirk | Put the classes on a `View` inside the `Pressable` |
 
 ## Decided: do not revisit
 - The idea is Exit Alarm, chosen over a receipt-to-stocks app and a "check from anywhere" app (2026-12-08). "Check from anywhere" is stretch goal 1.
@@ -70,5 +77,5 @@ Read the relevant PRD section before touching a module.
 ## Conventions
 - One logical change per commit. Judges read the history. Messages are imperative.
 - Nothing is done until tests and `tsc --noEmit` pass.
-- Build the app against mocks that match PRD §8. Remove the mocks before the final build, and say in the README what's real and what's replay.
+- The app talks to the real backend (local in development); there are no mocks. Say in the README what's real and what's replay.
 - Blocked for more than 30 minutes? Take the fallback in PRD §13 and note it in `docs/PROGRESS.md`.

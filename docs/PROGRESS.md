@@ -2,6 +2,24 @@
 
 One entry per work session, newest first.
 
+## Session 5 (2026-12-09): app screens on the real backend
+### Done
+- Merged the backend into main. Built the app screens against the running local backend instead of mocks:
+  - Sign-in: one wallet prompt (SIWS with the backend's nonce), session in MMKV, wallet import, FCM token registered.
+  - Watch list with risk badges and coverage, add by address, token screen (incidents, risk facts, what we watch, attribution), alerts feed, exit flow (mainnet balance, Jupiter quote, wallet signs, backend submits), demo replay with run progress, sign out.
+  - Tapping a push opens the token's incident timeline. Template wallet/tools screens removed.
+- Backend: the token timeline includes your own replays; SIWS nonces are hex.
+### Verified on the emulator (Fake Wallet, local backend)
+- Sign-in → device registered → add BONK → token screen with live CoinGecko data → Demo replay → push "Replay · ⚠ Shitcoin: 100% of liquidity pulled by the developer" in the shade → tap opens the timeline with the tx link → alerts feed → sign out. Screenshots `05`–`10`.
+- Exit screen's "you don't hold this token" state.
+### Bugs found and fixed
+- Wallets reject non-alphanumeric SIWS nonces.
+- `@wallet-ui/react-native-kit` 4.4 returns the bytes of MWA's base64 text instead of decoded bytes.
+### Not done yet
+- Exit quote → sign → submit with real funds: needs a mainnet wallet holding a token (S4). Fake Wallet holds nothing, so the quote path is untested in the app (the backend quote was verified in session 4).
+- The wallet signs in on devnet (the cluster default). Mainnet exit signing on a real wallet is untested.
+- Railway deploy (S3) and setting `EXPO_PUBLIC_API_URL` for the release build.
+
 ## Session 4 (2026-12-08): backend core built
 ### Done
 - Built the whole backend API (PRD §8): SIWS sign-in, devices, watch list (wallet import plus add by address), token risk cards, alert feed, Jupiter exit quote and execute, demo replay.

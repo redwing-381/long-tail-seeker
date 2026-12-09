@@ -1,0 +1,106 @@
+import { useStore } from '@nanostores/react'
+import { getBase64Decoder } from '@solana/kit'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMobileWallet } from '@wallet-ui/react-native-kit'
+
+import { api } from '@/features/api/data-access/api-client'
+import type { Session, TokenRisk } from '@/features/api/data-access/api-types'
+import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
+import { $session, setSession } from '@/features/session/data-access/session-store'
+import { APP_URI } from '@/features/wallet/util/app-uri'
+
+const SIGN_IN_VALID_MS = 5 * 60 * 1000
+
+type Challenge = { nonce: string; message: string; domain: string }
+
+const BASE64_TEXT = /^[A-Za-z0-9+/]+={0,2}$/
+
+// @wallet-ui/react-native-kit 4.4 turns MWA's base64 `signed_message` and `signature`
+// into the bytes of the base64 text (TextEncoder) instead of decoding them. Accept
+// both: bytes that are themselves base64 text pass through, raw bytes get encoded.
+export function signInFieldToBase64(bytes: Uint8Array): string {
+  const text = String.fromCharCode(...bytes)
+  if (bytes.length % 4 === 0 && BASE64_TEXT.test(text)) return text
+  return getBase64Decoder().decode(bytes)
+}
+
+export type ImportResult = { tokens: TokenRisk[]; skipped: number }
+
+export function useSession() {
+  return useStore($session)
+}
+
+export type SignInStage = 'challenge' | 'wallet' | 'verify' | 'import'
+export type SignInResult = { session: Session; imported: ImportResult | null; importError: string | null }
+
+// F1: one wallet prompt connects and signs a Sign-In with Solana message carrying the
+// backend's nonce. The backend checks the signature and returns a session; then we
+// import the wallet's tokens into the watch list.
+export function useSignIn() {
+  const { signIn } = useMobileWallet()
+  const { cluster } = useAppCluster()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (onStage: (stage: SignInStage) => void): Promise<SignInResult> => {
+      onStage('challenge')
+      const challenge = await api<Challenge>('POST', '/v1/auth/siws/challenge', {})
+      const issuedAt = new Date()
+      onStage('wallet')
+      const result = await signIn({
+        chainId: cluster.id,
+        domain: challenge.domain,
+        expirationTime: new Date(issuedAt.getTime() + SIGN_IN_VALID_MS).toISOString(),
+        issuedAt: issuedAt.toISOString(),
+        nonce: challenge.nonce,
+        statement: challenge.message,
+        uri: APP_URI,
+        version: '1',
+      })
+      onStage('verify')
+      const session = await api<Session>('POST', '/v1/auth/siws/verify', {
+        address: result.account.address.toString(),
+        signature: signInFieldToBase64(result.signature),
+        signedMessage: signInFieldToBase64(result.signedMessage),
+      })
+      // Import before storing the session, so the watch list opens already filled.
+      onStage('import')
+      let imported: ImportResult | null = null
+      let importError: string | null = null
+      try {
+        imported = await api<ImportResult>('POST', '/v1/watch', { wallet: session.address }, { token: session.session })
+      } catch (e) {
+        importError = e instanceof Error ? e.message : String(e)
+      }
+      queryClient.clear()
+      if (imported) queryClient.setQueryData(['watch'], { tokens: imported.tokens })
+      setSession(session)
+      return { importError, imported, session }
+    },
+  })
+}
+
+// Imports the signed-in wallet's holdings (top 50 by value) into the watch list.
+export function useImportWallet() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const session = $session.get()
+      if (!session) throw new Error('Sign in first')
+      return await api<ImportResult>('POST', '/v1/watch', { wallet: session.address })
+    },
+    onSuccess: (res) => {
+      queryClient.setQueryData(['watch'], { tokens: res.tokens })
+    },
+  })
+}
+
+export function useSignOut() {
+  const { disconnect } = useMobileWallet()
+  const queryClient = useQueryClient()
+  return async () => {
+    setSession(null)
+    queryClient.clear()
+    await disconnect().catch(() => undefined)
+  }
+}

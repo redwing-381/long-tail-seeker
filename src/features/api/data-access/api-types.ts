@@ -1,0 +1,83 @@
+// Mirrors PRD §8 and backend/src/types.ts. Change the PRD first.
+
+export type RiskLevel = 'low' | 'medium' | 'high'
+export type Rule = 'DEV_SELL' | 'LP_REMOVE' | 'WHALE_DUMP'
+export type Severity = 'warn' | 'critical'
+
+export type TokenRisk = {
+  mint: string
+  symbol: string
+  name: string
+  imageUrl: string | null
+  priceUsd: number | null
+  valueUsd: number | null
+  devAddress?: string
+  devHoldingPct?: number
+  mintAuthorityLive?: boolean
+  freezeAuthorityLive?: boolean
+  top10Pct?: number
+  liquidityUsd: number | null
+  pools: string[]
+  riskLevel: RiskLevel
+  riskReasons: string[]
+  coverage: { devSell: boolean; lpRemove: boolean; whaleDump: boolean }
+  source: string
+}
+
+export type Alert = {
+  id: string
+  mint: string
+  symbol: string
+  pool: string | null
+  rule: Rule
+  severity: Severity
+  title: string
+  body: string
+  amountUsd?: number
+  pct?: number
+  txSignature: string
+  at: string
+  replay: boolean
+  source: string
+}
+
+export type Incident = Alert
+
+export type TokenDetail = TokenRisk & { events: Incident[] }
+
+export type ExitQuote = {
+  inputMint: string
+  outputMint: string
+  inAmount: string
+  outAmount: string
+  inUsdValue: number | null
+  outUsdValue: number | null
+  priceImpact: number | null
+  slippageBps: number | null
+  route: string[]
+  router: string | null
+  requestId: string
+  expireAt: string | null
+}
+
+export type ExitExecuteResult = { status: string; signature: string | null; error: string | null }
+
+export type Scenario = {
+  id: string
+  title: string
+  summary: string
+  mint: string
+  pool: string
+  from: string
+  to: string
+}
+
+export type ReplayRun = {
+  status: 'loading' | 'running' | 'done' | 'failed'
+  events: number
+  processed: number
+  incidents: string[]
+  error?: string
+}
+
+export type Session = { session: string; address: string; expiresAt: string }

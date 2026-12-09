@@ -1,20 +1,22 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useRouter } from 'expo-router'
-import { Alert } from 'heroui-native'
-import { Button } from 'heroui-native/button'
-import { Card } from 'heroui-native/card'
-import { Chip } from 'heroui-native/chip'
-import { Spinner } from 'heroui-native/spinner'
-import { useState } from 'react'
-import { ScrollView, Text, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { View } from 'react-native'
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated'
 
 import type { Scenario } from '@/features/api/data-access/api-types'
 import { useReplayRun, useScenarios, useStartReplay } from '@/features/demo/data-access/use-demo'
 import { usePush } from '@/features/push/data-access/use-push-registration'
 import { useSession } from '@/features/session/data-access/use-session'
 import { ShellUiAttribution } from '@/features/shell/ui/shell-ui-attribution'
-import { ShellUiMessage } from '@/features/shell/ui/shell-ui-message'
 import { fmtDateTime } from '@/features/shell/util/format'
+import { Button } from '@/features/ui/button'
+import { haptic } from '@/features/ui/haptics'
+import { Enter, ProgressBar, PulseDot, Skeleton } from '@/features/ui/motion'
+import { EmptyState, Screen } from '@/features/ui/screen'
+import { Card, Notice, Pill } from '@/features/ui/surface'
+import { Txt } from '@/features/ui/text'
+import { radius, usePalette } from '@/features/ui/tokens'
 import { formatError } from '@/features/wallet/util/format-error'
 
 // F4: replay a real past rug through the same detector at 30× speed. Pushes are real
@@ -24,35 +26,43 @@ export function DemoFeatureEntry() {
   const scenarios = useScenarios()
 
   return (
-    <ScrollView className="flex-1 bg-white dark:bg-black" contentContainerClassName="gap-4 px-4 py-3">
-      <Text className="text-base leading-6 text-neutral-700 dark:text-neutral-300">
-        Replays feed a real token’s historical trades and liquidity events from CoinGecko through the same detector that
-        watches live tokens, sped up 30×. You’ll get real push alerts, each labelled Replay.
-      </Text>
+    <Screen topInset={false}>
+      <Enter>
+        <Txt tone="soft">
+          A replay feeds a real token’s historical trades and liquidity events from CoinGecko through the same detector
+          that watches live tokens, sped up 30×. The push alerts are real, and each one says Replay.
+        </Txt>
+      </Enter>
       {!session ? (
-        <ShellUiMessage icon="lock-closed-outline" title="Sign in first">
-          Replays send alerts to your signed-in device. Connect your wallet on the Watch tab.
-        </ShellUiMessage>
+        <EmptyState icon="lock-closed-outline" title="Sign in first">
+          Replays send alerts to your signed-in phone. Connect your wallet on the Watch tab.
+        </EmptyState>
       ) : scenarios.isPending ? (
-        <Spinner />
+        <Skeleton height={220} style={{ borderRadius: 20 }} />
       ) : scenarios.error ? (
-        <ShellUiMessage
+        <EmptyState
           action={() => void scenarios.refetch()}
           actionLabel="Try again"
           icon="cloud-offline-outline"
           title="Couldn’t load replays"
+          tone="danger"
         >
           {formatError(scenarios.error)}
-        </ShellUiMessage>
+        </EmptyState>
       ) : (
-        scenarios.data.scenarios.map((s) => <ScenarioCard key={s.id} scenario={s} />)
+        scenarios.data.scenarios.map((s, i) => (
+          <Enter index={i + 1} key={s.id}>
+            <ScenarioCard scenario={s} />
+          </Enter>
+        ))
       )}
       <ShellUiAttribution label="Historical on-chain data provided by GeckoTerminal" />
-    </ScrollView>
+    </Screen>
   )
 }
 
 function ScenarioCard({ scenario }: { scenario: Scenario }) {
+  const p = usePalette()
   const router = useRouter()
   const push = usePush()
   const start = useStartReplay()
@@ -60,79 +70,128 @@ function ScenarioCard({ scenario }: { scenario: Scenario }) {
   const run = useReplayRun(runId)
   const status = run.data?.status
   const busy = start.isPending || status === 'loading' || status === 'running'
+  const incidents = run.data?.incidents.length ?? 0
+  const progress = run.data?.events ? run.data.processed / run.data.events : status === 'done' ? 1 : 0
+
+  // One buzz when the run ends: success if an alert fired, error if it failed.
+  const lastStatus = useRef(status)
+  useEffect(() => {
+    if (lastStatus.current !== status) {
+      if (status === 'done') (incidents ? haptic.success : haptic.tap)()
+      if (status === 'failed') haptic.error()
+      lastStatus.current = status
+    }
+  }, [incidents, status])
 
   return (
-    <Card className="gap-3 p-4">
-      <View className="flex-row items-center gap-2">
-        <Ionicons color="#DC2626" name="flame-outline" size={20} />
-        <Card.Title className="flex-1 text-base font-semibold">{scenario.title}</Card.Title>
+    <Card style={{ gap: 14 }}>
+      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12 }}>
+        <View
+          style={{
+            alignItems: 'center',
+            backgroundColor: p.brandSoft,
+            borderRadius: radius.md,
+            height: 44,
+            justifyContent: 'center',
+            width: 44,
+          }}
+        >
+          <Ionicons color={p.brand} name="flame" size={22} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Txt variant="headline">{scenario.title}</Txt>
+          <Txt tone="faint" variant="caption">
+            {fmtDateTime(scenario.from, { utc: true })} to {fmtDateTime(scenario.to, { utc: true })} UTC
+          </Txt>
+        </View>
       </View>
-      <Card.Description className="leading-5">{scenario.summary}</Card.Description>
-      <Text className="text-xs text-neutral-500 dark:text-neutral-400">
-        Window: {fmtDateTime(scenario.from, { utc: true })} to {fmtDateTime(scenario.to, { utc: true })} UTC
-      </Text>
+      <Txt tone="soft">{scenario.summary}</Txt>
 
       {run.data ? (
-        <View className="gap-2 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900">
-          <View className="flex-row items-center gap-2">
-            <Chip
-              color={status === 'failed' ? 'danger' : status === 'done' ? 'success' : 'accent'}
-              size="sm"
-              variant="soft"
-            >
-              {status === 'loading'
-                ? 'Loading history'
-                : status === 'running'
-                  ? 'Replaying'
-                  : status === 'done'
-                    ? 'Finished'
-                    : 'Failed'}
-            </Chip>
-            {status === 'running' ? (
-              <Text className="text-sm text-neutral-600 dark:text-neutral-400">
+        <Animated.View
+          entering={FadeIn}
+          style={{ backgroundColor: p.surfaceAlt, borderRadius: radius.md, gap: 10, padding: 14 }}
+        >
+          <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+            {busy ? <PulseDot color={p.brand} size={7} /> : null}
+            <Pill
+              label={
+                status === 'loading'
+                  ? 'Loading history'
+                  : status === 'running'
+                    ? 'Replaying'
+                    : status === 'done'
+                      ? 'Finished'
+                      : 'Failed'
+              }
+              tone={status === 'failed' ? 'danger' : status === 'done' ? 'safe' : 'info'}
+            />
+            {run.data.events ? (
+              <Txt numeric tone="muted" variant="caption">
                 {run.data.processed} of {run.data.events} events
-              </Text>
+              </Txt>
             ) : null}
           </View>
-          <Text className="text-sm text-neutral-700 dark:text-neutral-300">
-            {run.data.incidents.length
-              ? `${run.data.incidents.length} alert${run.data.incidents.length > 1 ? 's' : ''} fired`
-              : status === 'done'
-                ? 'No alerts fired'
-                : 'Lock your phone now: the push arrives within a few seconds.'}
-          </Text>
-          {run.data.error ? <Text className="text-sm text-red-600 dark:text-red-400">{run.data.error}</Text> : null}
-        </View>
+          <ProgressBar color={status === 'failed' ? p.brand : status === 'done' ? p.safe : p.ink} value={progress} />
+          {incidents ? (
+            <Animated.View
+              entering={FadeInDown.springify()}
+              style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}
+            >
+              <Ionicons color={p.brand} name="notifications" size={16} />
+              <Txt variant="label">
+                {incidents} {incidents > 1 ? 'alerts' : 'alert'} fired · check your notifications
+              </Txt>
+            </Animated.View>
+          ) : busy ? (
+            <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+              <Ionicons color={p.muted} name="lock-closed" size={15} />
+              <Txt tone="muted" variant="caption">
+                Lock your phone now: the push arrives within a few seconds.
+              </Txt>
+            </View>
+          ) : status === 'done' ? (
+            <Txt tone="muted" variant="caption">
+              No alerts fired.
+            </Txt>
+          ) : null}
+          {run.data.error ? (
+            <Txt tone="brand" variant="caption">
+              {run.data.error}
+            </Txt>
+          ) : null}
+        </Animated.View>
       ) : null}
 
       {push.status !== 'ready' && push.status !== 'pending' ? (
-        <Alert status="warning">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>
-              Push isn’t available on this device, so alerts will show in the Alerts tab only.
-            </Alert.Description>
-          </Alert.Content>
-        </Alert>
+        <Notice title="Push isn’t available here">Alerts will show in the Alerts tab only.</Notice>
       ) : null}
-      {start.error ? <Text className="text-sm text-red-600 dark:text-red-400">{formatError(start.error)}</Text> : null}
+      {start.error ? (
+        <Notice title="Couldn’t start the replay" tone="danger">
+          {formatError(start.error)}
+        </Notice>
+      ) : null}
 
-      <View className="flex-row gap-2">
-        <Button
-          className="flex-1"
-          isDisabled={busy}
-          onPress={() => start.mutate(scenario.id, { onSuccess: (r) => setRunId(r.runId) })}
-          variant="primary"
-        >
-          {busy ? 'Replaying…' : runId ? 'Replay again' : 'Replay'}
-        </Button>
-        {run.data?.incidents.length ? (
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1 }}>
           <Button
-            onPress={() => router.push({ params: { mint: scenario.mint }, pathname: '/token/[mint]' })}
-            variant="outline"
-          >
-            Open token
-          </Button>
+            icon={busy ? undefined : 'play'}
+            label={busy ? 'Replaying…' : runId ? 'Replay again' : 'Start replay'}
+            loading={busy}
+            onPress={() =>
+              start.mutate(scenario.id, { onError: () => haptic.error(), onSuccess: (r) => setRunId(r.runId) })
+            }
+          />
+        </View>
+        {incidents ? (
+          <Animated.View entering={FadeIn}>
+            <Button
+              label="Open token"
+              onPress={() => router.push({ params: { mint: scenario.mint }, pathname: '/token/[mint]' })}
+              variant="secondary"
+              wide={false}
+            />
+          </Animated.View>
         ) : null}
       </View>
     </Card>

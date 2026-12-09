@@ -1,87 +1,133 @@
 import Constants from 'expo-constants'
-import Ionicons from '@expo/vector-icons/Ionicons'
-import { Link, type Href } from 'expo-router'
-import { Button } from 'heroui-native/button'
-import { Card } from 'heroui-native/card'
-import type { ComponentProps } from 'react'
-import { Linking, Pressable, Text, View } from 'react-native'
+import { useRouter } from 'expo-router'
+import { Linking, View } from 'react-native'
 
 import { API_URL } from '@/features/api/data-access/api-client'
+import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { useSession, useSignOut } from '@/features/session/data-access/use-session'
 import { SessionUiAccountCard } from '@/features/session/ui/session-ui-account-card'
-import { useTheme } from '@/features/shell/data-access/use-theme'
-import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
-import { ShellUiThemeSwitcher } from '@/features/shell/ui/shell-ui-theme-switcher'
+import { setTheme, type Theme, useTheme } from '@/features/shell/data-access/use-theme'
+import { Logo } from '@/features/ui/brand'
+import { Button } from '@/features/ui/button'
+import { haptic } from '@/features/ui/haptics'
+import { ListRow } from '@/features/ui/list-row'
+import { Enter } from '@/features/ui/motion'
+import { Screen } from '@/features/ui/screen'
+import { Segmented } from '@/features/ui/segmented'
+import { Card, Divider, SectionTitle } from '@/features/ui/surface'
+import { Txt } from '@/features/ui/text'
 import packageJson from '../../../package.json'
 
-function LinkCard({
-  description,
-  href,
-  icon,
-  title,
-}: {
-  description: string
-  href: Href
-  icon: ComponentProps<typeof Ionicons>['name']
-  title: string
-}) {
-  const { tintColor } = useTheme()
-  return (
-    <Link asChild href={href}>
-      <Pressable accessibilityRole="button">
-        <Card className="gap-2 p-5">
-          <View className="flex-row items-center gap-2">
-            <Ionicons color={tintColor} name={icon} size={22} />
-            <Card.Title className="flex-1 text-xl font-bold">{title}</Card.Title>
-            <Ionicons color={tintColor} name="chevron-forward" size={18} />
-          </View>
-          <Card.Description className="leading-relaxed">{description}</Card.Description>
-        </Card>
-      </Pressable>
-    </Link>
-  )
-}
-
 export function SettingsFeatureEntry() {
+  const router = useRouter()
   const session = useSession()
   const signOut = useSignOut()
+  const { cluster } = useAppCluster()
+  const { activeTheme } = useTheme()
   const appName = Constants.expoConfig?.name ?? 'Exit Alarm'
-  const appVersion = packageJson.version
 
   return (
-    <ShellUiPage contentClassName="flex-1 justify-between gap-0">
-      <View className="gap-6">
-        {session ? (
-          <SessionUiAccountCard
-            address={session.address}
-            right={
-              <Button onPress={() => void signOut()} size="sm" variant="ghost">
-                Sign out
-              </Button>
-            }
+    <Screen title="Settings">
+      {session ? (
+        <Enter index={1}>
+          <Card>
+            <SessionUiAccountCard address={session.address} />
+            <Button
+              feedback="none"
+              icon="log-out-outline"
+              label="Sign out"
+              onPress={() => {
+                haptic.tap()
+                void signOut()
+              }}
+              size="sm"
+              variant="secondary"
+            />
+          </Card>
+        </Enter>
+      ) : null}
+
+      <Enter index={2}>
+        <SectionTitle>Try it</SectionTitle>
+      </Enter>
+      <Enter index={2}>
+        <Card style={{ gap: 0, paddingVertical: 6 }}>
+          <ListRow
+            detail="Replay a real past rug and get the alerts on this phone"
+            icon="flame"
+            iconTone="brand"
+            onPress={() => router.push('/settings/demo')}
+            title="Demo replay"
           />
+        </Card>
+      </Enter>
+
+      <Enter index={3}>
+        <SectionTitle>App</SectionTitle>
+      </Enter>
+      <Enter index={3}>
+        <Card style={{ gap: 0, paddingVertical: 6 }}>
+          <ListRow
+            detail={`Your wallet signs on ${cluster.label}`}
+            icon="globe-outline"
+            iconTone="info"
+            onPress={() => router.push('/settings/cluster')}
+            title="Network"
+          />
+          <Divider />
+          <View style={{ gap: 12, paddingVertical: 14 }}>
+            <Txt variant="bodyStrong">Appearance</Txt>
+            <Segmented<Theme>
+              accessibilityLabel="Appearance"
+              onChange={setTheme}
+              options={[
+                { label: 'System', value: 'system' },
+                { label: 'Dark', value: 'dark' },
+                { label: 'Light', value: 'light' },
+              ]}
+              value={activeTheme}
+            />
+          </View>
+        </Card>
+      </Enter>
+
+      <Enter index={4}>
+        <SectionTitle>About</SectionTitle>
+      </Enter>
+      <Enter index={4}>
+        <Card style={{ gap: 0, paddingVertical: 6 }}>
+          <ListRow
+            accessibilityRole="link"
+            detail="Prices, token info, holders, trades and liquidity events"
+            icon="analytics-outline"
+            onPress={() => void Linking.openURL('https://www.coingecko.com/en/api')}
+            title="Data provided by CoinGecko"
+          />
+          <Divider />
+          <ListRow
+            accessibilityRole="link"
+            detail="Exit swaps are quoted and routed by Jupiter"
+            icon="swap-horizontal-outline"
+            onPress={() => void Linking.openURL('https://jup.ag')}
+            title="Swaps by Jupiter"
+          />
+        </Card>
+      </Enter>
+
+      <View style={{ alignItems: 'center', gap: 6, paddingTop: 8 }}>
+        <Logo size={28} />
+        <Txt tone="faint" variant="caption">
+          {`${appName} v${packageJson.version}`}
+        </Txt>
+        <Txt center tone="faint" variant="caption">
+          Risk levels and alerts are Exit Alarm’s own analysis, not financial advice.
+        </Txt>
+        {__DEV__ ? (
+          <Txt tone="faint" variant="caption">
+            {API_URL}
+          </Txt>
         ) : null}
-        <LinkCard
-          description="Replay a real past rug through the live detector and get the alerts on this phone."
-          href="/settings/demo"
-          icon="flame-outline"
-          title="Demo replay"
-        />
-        <LinkCard
-          description="Network your wallet signs in on."
-          href="/settings/cluster"
-          icon="server-outline"
-          title="Cluster"
-        />
-        <ShellUiThemeSwitcher />
       </View>
-      <View className="items-center gap-1 py-3">
-        <Pressable accessibilityRole="link" onPress={() => void Linking.openURL('https://www.coingecko.com/en/api')}>
-          <Text className="text-xs text-neutral-500 underline dark:text-neutral-400">Data provided by CoinGecko</Text>
-        </Pressable>
-        <Text className="text-center text-muted">{`${appName} v${appVersion}`}</Text>
-        {__DEV__ ? <Text className="text-xs text-muted">{API_URL}</Text> : null}
-      </View>
-    </ShellUiPage>
+    </Screen>
   )
 }

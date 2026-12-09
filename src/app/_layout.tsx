@@ -21,10 +21,20 @@ function RootStack() {
   useNotificationRouting()
 
   return (
-    <Stack screenOptions={{ ...navigationHeaderOptions, contentStyle: { backgroundColor } }}>
+    <Stack
+      screenOptions={{
+        ...navigationHeaderOptions,
+        animation: 'slide_from_right',
+        contentStyle: { backgroundColor },
+        headerBackButtonDisplayMode: 'minimal',
+      }}
+    >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="token/[mint]" options={{ title: 'Token' }} />
-      <Stack.Screen name="exit/[mint]" options={{ presentation: 'modal', title: 'Exit' }} />
+      <Stack.Screen name="token/[mint]" options={{ title: '' }} />
+      <Stack.Screen
+        name="exit/[mint]"
+        options={{ animation: 'slide_from_bottom', presentation: 'modal', title: 'Sell' }}
+      />
     </Stack>
   )
 }

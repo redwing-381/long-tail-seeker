@@ -69,6 +69,7 @@ Read the relevant PRD section before touching a module.
 | Backend: "Signed message is not a Sign-In with Solana message" | `@wallet-ui/react-native-kit` 4.4 TextEncodes MWA's base64 `signed_message`/`signature` instead of decoding | `signInFieldToBase64` in `use-session.ts` passes base64 text through |
 | MWA `TimeoutException: Timed out waiting for response` | Wallet approval took >60 s; Android froze the backgrounded app | Approve faster; retry |
 | Uniwind classes on a `Pressable` (padding, border colour) don't apply | Pressable styling quirk | Put the classes on a `View` inside the `Pressable` |
+| App edits don't show up after saving | Metro was started with `CI=1`, which turns off file watching | Start Metro without `CI=1` (stdin from `/dev/null`) while iterating on UI |
 
 ## Decided: do not revisit
 - The idea is Exit Alarm, chosen over a receipt-to-stocks app and a "check from anywhere" app (2026-12-08). "Check from anywhere" is stretch goal 1.
@@ -79,5 +80,6 @@ Read the relevant PRD section before touching a module.
 ## Conventions
 - One logical change per commit. Judges read the history. Messages are imperative.
 - Nothing is done until tests and `tsc --noEmit` pass.
+- UI uses the kit in `src/features/ui/` (tokens, `Txt`, `Button`, `Card`, `Screen`, haptics, motion), not HeroUI or raw colours. Tappable things use `PressableScale`.
 - The app talks to the real backend (local in development); there are no mocks. Say in the README what's real and what's replay.
 - Blocked for more than 30 minutes? Take the fallback in PRD §13 and note it in `docs/PROGRESS.md`.

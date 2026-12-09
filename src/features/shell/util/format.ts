@@ -48,3 +48,9 @@ export function timeAgo(iso: string, now = Date.now()): string {
 export function solscanTx(signature: string): string {
   return `https://solscan.io/tx/${signature}`
 }
+
+// Alert titles are written for the push shade ("Replay · ⚠ …"). In the app the Replay pill
+// and the rule icon already say that, so drop the prefix.
+export function alertHeadline(title: string): string {
+  return title.replace(/^(Replay · )?⚠\s*/, '')
+}

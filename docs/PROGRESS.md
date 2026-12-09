@@ -2,6 +2,34 @@
 
 One entry per work session, newest first.
 
+## Session 7 (2026-12-10): app redesign
+### Done
+- One design system in `src/features/ui/`:
+  - tokens: dark and light palettes, red only for danger and the exit;
+  - Manrope type (`Txt`);
+  - `PressableScale` press springs;
+  - haptics: tap, select, success/error, a commit buzz on the sell slide;
+  - motion: one entrance per screen, skeletons, a progress bar, shake on errors, a flash on the incident a push opened;
+  - `SlideToConfirm`, `Segmented`, `Card`/`Pill`/`Notice`, `Screen`, `EmptyState`.
+- New icon, splash and notification icon (an alarm ring with an exit arrow).
+- Every screen rebuilt with the kit:
+  - sign-in with step progress;
+  - Watch status card with the latest alert;
+  - Alerts grouped by day;
+  - token timeline, risk meter and facts;
+  - sell flow: amount, then quote, then slide to sell, then a success check;
+  - demo replay with live progress;
+  - Settings with an appearance switch;
+  - Network screen.
+- Removed the template's unused shell UI.
+- Backend: liquidity under $1 now reads "under $1" in the risk reasons.
+### Verified (emulator against Railway)
+- Watch, Alerts, token, sell ("you don't hold"), demo replay with a real push showing the new icon, Settings, light and dark.
+- Screenshots `docs/screenshots/11`–`16`.
+### Not verified
+- The quote card and slide-to-sell need a wallet that holds the token (the real mainnet sale test, S4).
+- Haptics only buzz on a real phone.
+
 ## Session 6 (2026-12-09): ready for Railway
 ### Done
 - Backend runs from environment variables alone: `FIREBASE_SERVICE_ACCOUNT_JSON` holds the service-account JSON on the host, the database goes to the attached volume (`RAILWAY_VOLUME_MOUNT_PATH`), Node is pinned to 26.x, and the server warns at start when push is off.

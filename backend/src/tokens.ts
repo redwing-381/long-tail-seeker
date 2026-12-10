@@ -2,7 +2,7 @@
 import { tokenData, tokenInfo, walletHoldings, type Holding } from './cg-data.ts'
 import type { DB } from './db.ts'
 import { buildTokenRisk } from './risk.ts'
-import { loadTokenRisk, saveTokenRisk, setWatches, watchedMints } from './store.ts'
+import { holdingValue, loadTokenRisk, saveTokenRisk, setHoldings, setWatches, watchedMints } from './store.ts'
 import type { TokenRisk } from './types.ts'
 
 const RISK_MAX_AGE_MS = 5 * 60_000
@@ -11,6 +11,12 @@ const STABLES = new Set([
   'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', // USDT
 ])
 
+// The shared card plus this wallet's own held value (from its last import).
+export function forWallet(db: DB, address: string, risk: TokenRisk): TokenRisk {
+  return { ...risk, valueUsd: holdingValue(db, address, risk.mint) }
+}
+
+// The shared risk card for a mint. It never carries a held value: use forWallet.
 export async function riskForMint(
   db: DB,
   mint: string,
@@ -20,7 +26,7 @@ export async function riskForMint(
   const cached = loadTokenRisk(db, mint)
   if (cached && Date.now() - cached.updatedAt < maxAgeMs && !holding) return cached.risk
   const [data, info] = await Promise.all([tokenData(mint), tokenInfo(mint)])
-  const risk = buildTokenRisk(data, info, holding)
+  const risk = { ...buildTokenRisk(data, info, holding), valueUsd: null }
   saveTokenRisk(db, risk)
   return risk
 }
@@ -36,6 +42,11 @@ export async function importWallet(db: DB, address: string): Promise<{ tokens: T
     }
   })
   const tokens = results.filter((r): r is TokenRisk => r !== null && r.pools.length > 0)
+  setHoldings(
+    db,
+    address,
+    holdings.filter((h) => tokens.some((t) => t.mint === h.mint)),
+  )
   // Keep tokens the user added by hand, then the imported ones.
   const manual = watchedMints(db, address).filter((m) => !holdings.some((h) => h.mint === m))
   setWatches(db, address, [...manual, ...tokens.map((t) => t.mint)])
@@ -46,7 +57,7 @@ export async function addToken(db: DB, address: string, mint: string): Promise<T
   const risk = await riskForMint(db, mint)
   const mints = watchedMints(db, address)
   if (!mints.includes(mint)) setWatches(db, address, [...mints, mint])
-  return risk
+  return forWallet(db, address, risk)
 }
 
 export async function removeToken(db: DB, address: string, mint: string): Promise<void> {
@@ -58,8 +69,8 @@ export async function removeToken(db: DB, address: string, mint: string): Promis
 }
 
 // The watch list, with any card older than RISK_MAX_AGE_MS rebuilt from fresh data so
-// prices and rule changes reach the list (not only the token page). The held value comes
-// from the last wallet import, so it is kept; on a CoinGecko error the stored card stands.
+// prices and rule changes reach the list (not only the token page). On a CoinGecko error
+// the stored card stands. Each card gets this wallet's own held value.
 export async function watchList(
   db: DB,
   address: string,
@@ -67,22 +78,16 @@ export async function watchList(
 ): Promise<TokenRisk[]> {
   const cards = watchedMints(db, address)
     .map((mint) => loadTokenRisk(db, mint))
-    .filter((c) => c !== null)
+    .filter((c): c is NonNullable<typeof c> => c !== null)
   const out = await mapLimit(cards, 4, async (cached) => {
     if (Date.now() - cached.updatedAt < RISK_MAX_AGE_MS) return cached.risk
     try {
-      const fresh = await refresh(cached.risk.mint)
-      if (fresh.valueUsd === null && cached.risk.valueUsd !== null) {
-        const kept = { ...fresh, valueUsd: cached.risk.valueUsd }
-        saveTokenRisk(db, kept)
-        return kept
-      }
-      return fresh
+      return await refresh(cached.risk.mint)
     } catch {
       return cached.risk
     }
   })
-  return out
+  return out.map((risk) => forWallet(db, address, risk))
 }
 
 export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {

@@ -92,17 +92,41 @@ export function watchersOf(db: DB, mint: string): string[] {
   )
 }
 
+// The tokens table is shared by every user, so a card never carries anyone's held value:
+// it is stripped on save and on load (rows saved before this rule included one).
 export function saveTokenRisk(db: DB, risk: TokenRisk): void {
   db.prepare(
     `insert into tokens (mint, risk_json, updated_at) values (?, ?, ?)
      on conflict(mint) do update set risk_json = excluded.risk_json, updated_at = excluded.updated_at`,
-  ).run(risk.mint, JSON.stringify(risk), now())
+  ).run(risk.mint, JSON.stringify({ ...risk, valueUsd: null }), now())
 }
 
 export function loadTokenRisk(db: DB, mint: string): { risk: TokenRisk; updatedAt: number } | null {
   const row = db.prepare('select risk_json, updated_at from tokens where mint = ?').get(mint) as
     { risk_json: string; updated_at: number } | undefined
-  return row ? { risk: JSON.parse(row.risk_json) as TokenRisk, updatedAt: row.updated_at } : null
+  return row
+    ? { risk: { ...(JSON.parse(row.risk_json) as TokenRisk), valueUsd: null }, updatedAt: row.updated_at }
+    : null
+}
+
+// Replaces the wallet's imported holdings (tokens sold since the last import drop out).
+export function setHoldings(db: DB, address: string, held: { mint: string; valueUsd: number | null }[]): void {
+  db.exec('begin')
+  try {
+    db.prepare('delete from holdings where address = ?').run(address)
+    const ins = db.prepare('insert or replace into holdings (address, mint, value_usd, updated_at) values (?, ?, ?, ?)')
+    for (const h of held) ins.run(address, h.mint, h.valueUsd, now())
+    db.exec('commit')
+  } catch (e) {
+    db.exec('rollback')
+    throw e
+  }
+}
+
+export function holdingValue(db: DB, address: string, mint: string): number | null {
+  const row = db.prepare('select value_usd from holdings where address = ? and mint = ?').get(address, mint) as
+    { value_usd: number | null } | undefined
+  return row?.value_usd ?? null
 }
 
 // ---- incidents ----

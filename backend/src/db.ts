@@ -28,6 +28,14 @@ create table if not exists watches (
   primary key (address, mint)
 );
 create index if not exists watches_mint on watches(mint);
+-- What each wallet held at its last import. Per wallet, never in the shared tokens card.
+create table if not exists holdings (
+  address text not null,
+  mint text not null,
+  value_usd real,
+  updated_at integer not null,
+  primary key (address, mint)
+);
 create table if not exists tokens (
   mint text primary key,
   risk_json text not null,

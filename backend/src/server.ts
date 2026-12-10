@@ -11,7 +11,7 @@ import { HttpError, Router, obj, rateLimiter, readJson, send, str, type Ctx } fr
 import { getRun, listScenarios, startReplay } from './replay.ts'
 import { checkSiws } from './siws.ts'
 import * as store from './store.ts'
-import { addToken, importWallet, removeToken, riskForMint, watchList } from './tokens.ts'
+import { addToken, forWallet, importWallet, removeToken, riskForMint, watchList } from './tokens.ts'
 
 export const SIWS_STATEMENT = 'Sign in to Exit Alarm to get alerts for the tokens in this wallet.'
 
@@ -121,7 +121,7 @@ export function buildRouter(deps: AppDeps): Router {
     '/v1/tokens/:mint',
     async (ctx) => {
       const mint = mintParam(ctx.params.mint)
-      const risk = await riskForMint(db, mint)
+      const risk = forWallet(db, ctx.address!, await riskForMint(db, mint))
       return { ...risk, events: store.incidentsForMint(db, mint, ctx.address!) }
     },
     { auth: true },

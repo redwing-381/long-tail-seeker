@@ -5,6 +5,7 @@ import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { api } from '@/features/api/data-access/api-client'
 import type { ExitExecuteResult, ExitQuote } from '@/features/api/data-access/api-types'
 import { mainnetRpc } from '@/features/wallet/data-access/mainnet-rpc'
+import { afterWalletReturn } from '@/features/wallet/util/after-wallet-return'
 
 export const OUT_MINTS = {
   SOL: 'So11111111111111111111111111111111111111112',
@@ -53,7 +54,10 @@ export function useExitSwap() {
       const transaction = getTransactionDecoder().decode(getBase64Encoder().encode(swapTx))
       const signed = await signTransactions(transaction)
       const signedTransaction = getBase64Decoder().decode(getTransactionEncoder().encode(signed))
-      return await api<ExitExecuteResult>('POST', '/v1/exit/execute', { requestId, signedTransaction })
+      // Same signed transaction on a retry, so it can't be sent twice as two swaps.
+      return await afterWalletReturn(() =>
+        api<ExitExecuteResult>('POST', '/v1/exit/execute', { requestId, signedTransaction }),
+      )
     },
   })
 }

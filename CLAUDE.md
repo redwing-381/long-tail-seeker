@@ -66,9 +66,12 @@ Read the relevant PRD section before touching a module.
 | FCM `SERVICE_NOT_AVAILABLE`, no push token | The app started before Google Play services was ready after a cold emulator boot | Force-stop the app and relaunch it a minute after boot |
 | "System UI isn't responding" on the emulator | Mac memory pressure | Tap Wait. Keep Gradle off while the emulator runs |
 | Fake Wallet stuck on "awaiting requests"; logcat `nonce must be at least 8 alphanumeric characters` | Backend nonce was base64url (`-`, `_`) | Nonces are hex now (`store.issueNonce`) |
-| Backend: "Signed message is not a Sign-In with Solana message" | `@wallet-ui/react-native-kit` 4.4 TextEncodes MWA's base64 `signed_message`/`signature` instead of decoding | `signInFieldToBase64` in `use-session.ts` passes base64 text through |
+| Backend: "Signed message is not a Sign-In with Solana message" | `@wallet-ui/react-native-kit` 4.4 TextEncodes MWA's base64 `signed_message`/`signature` instead of decoding | `signInFieldToBase64` in `use-session.ts` tries raw, base64 (any padding, URL-safe) and base58 and keeps the reading that is a SIWS message / 64-byte signature |
 | MWA `TimeoutException: Timed out waiting for response` | Wallet approval took >60 s; Android froze the backgrounded app | Approve faster; retry |
 | Uniwind classes on a `Pressable` (padding, border colour) don't apply | Pressable styling quirk | Put the classes on a `View` inside the `Pressable` |
+| Real phone: sign-in signed in Solflare, then "Can't reach the Exit Alarm server" | Android 15+/HyperOS firewalls background apps (`blocked=APP_BACKGROUND`); the app called the server ~40 ms before it was back in front | `afterWalletReturn()` waits for `AppState` active and retries a refused request once; used for SIWS verify and exit execute |
+| Real phone (Solflare): "Signed message is not a Sign-In with Solana message" | Solflare sends `signed_message` as **unpadded** base64; the old check required length % 4 == 0 | Same decoder fix; logcat shows `[sign-in] message: base64` |
+| Real phone: Solflare opens but never shows the request; app logs repeat `WebSockets error` | Solflare's own "Back up your wallet" screen sits in front and its MWA server never starts | Finish the backup in Solflare first. A few `ECONNREFUSED` retries in the first ~4 s are normal |
 | App edits don't show up after saving | Metro was started with `CI=1`, which turns off file watching | Start Metro without `CI=1` (stdin from `/dev/null`) while iterating on UI |
 
 ## Decided: do not revisit

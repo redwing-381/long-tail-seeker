@@ -69,6 +69,8 @@ Read the relevant PRD section before touching a module.
 | Backend: "Signed message is not a Sign-In with Solana message" | `@wallet-ui/react-native-kit` 4.4 TextEncodes MWA's base64 `signed_message`/`signature` instead of decoding | `signInFieldToBase64` in `use-session.ts` passes base64 text through |
 | MWA `TimeoutException: Timed out waiting for response` | Wallet approval took >60 s; Android froze the backgrounded app | Approve faster; retry |
 | Uniwind classes on a `Pressable` (padding, border colour) don't apply | Pressable styling quirk | Put the classes on a `View` inside the `Pressable` |
+| Real phone: sign-in signed in Solflare, then "Can't reach the Exit Alarm server" | Android 15+/HyperOS firewalls background apps (`blocked=APP_BACKGROUND`); the app called the server ~40 ms before it was back in front | `afterWalletReturn()` waits for `AppState` active and retries a refused request once; used for SIWS verify and exit execute |
+| Real phone: Solflare opens but never shows the request; app logs repeat `WebSockets error` | Solflare's own "Back up your wallet" screen sits in front and its MWA server never starts | Finish the backup in Solflare first. A few `ECONNREFUSED` retries in the first ~4 s are normal |
 | App edits don't show up after saving | Metro was started with `CI=1`, which turns off file watching | Start Metro without `CI=1` (stdin from `/dev/null`) while iterating on UI |
 
 ## Decided: do not revisit

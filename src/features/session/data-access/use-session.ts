@@ -7,6 +7,7 @@ import { api } from '@/features/api/data-access/api-client'
 import type { Session, TokenRisk } from '@/features/api/data-access/api-types'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { $session, setSession } from '@/features/session/data-access/session-store'
+import { afterWalletReturn } from '@/features/wallet/util/after-wallet-return'
 import { APP_URI } from '@/features/wallet/util/app-uri'
 
 const SIGN_IN_VALID_MS = 5 * 60 * 1000
@@ -58,11 +59,13 @@ export function useSignIn() {
         version: '1',
       })
       onStage('verify')
-      const session = await api<Session>('POST', '/v1/auth/siws/verify', {
-        address: result.account.address.toString(),
-        signature: signInFieldToBase64(result.signature),
-        signedMessage: signInFieldToBase64(result.signedMessage),
-      })
+      const session = await afterWalletReturn(() =>
+        api<Session>('POST', '/v1/auth/siws/verify', {
+          address: result.account.address.toString(),
+          signature: signInFieldToBase64(result.signature),
+          signedMessage: signInFieldToBase64(result.signedMessage),
+        }),
+      )
       // Import before storing the session, so the watch list opens already filled.
       onStage('import')
       let imported: ImportResult | null = null

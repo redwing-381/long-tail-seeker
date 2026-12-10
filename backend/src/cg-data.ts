@@ -27,6 +27,7 @@ export type Holding = {
   symbol: string
   name: string
   balance: number | null
+  balanceRaw: string | null // smallest units, for a swap quote
   priceUsd: number | null
   valueUsd: number | null
 }
@@ -49,6 +50,12 @@ export async function walletHoldings(address: string, limit = 50): Promise<Holdi
       symbol: String(b.symbol ?? ''),
       name: String(b.name ?? ''),
       balance,
+      balanceRaw:
+        typeof b.balance_raw === 'string' && /^\d+$/.test(b.balance_raw)
+          ? b.balance_raw
+          : balance !== null
+            ? BigInt(Math.floor(balance * 10 ** decimals)).toString()
+            : null,
       priceUsd: n(b.price_usd),
       valueUsd: n(b.value_usd),
     }

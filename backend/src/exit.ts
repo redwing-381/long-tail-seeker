@@ -86,6 +86,21 @@ export async function exitQuote(opts: {
   }
 }
 
+// What selling `amount` (raw) would return right now, in USD. A quote only: no taker, so
+// Jupiter builds no transaction. Used to make alerts actionable; never signs anything.
+export async function sellValueUsd(opts: { mint: string; amount: string; outMint: string }): Promise<number> {
+  const url = new URL(`${BASE}/order`)
+  url.searchParams.set('inputMint', opts.mint)
+  url.searchParams.set('outputMint', opts.outMint)
+  url.searchParams.set('amount', opts.amount)
+  const res = await fetch(url, { headers: headers(), signal: AbortSignal.timeout(2500) })
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+  const out = num(body.outUsdValue)
+  if (!res.ok || body.errorCode || body.error || out === null)
+    throw new ExitError('NO_ROUTE', String(body.errorMessage ?? body.error ?? `Jupiter ${res.status}`))
+  return out
+}
+
 export async function exitExecute(opts: { signedTransaction: string; requestId: string }) {
   const res = await fetch(`${BASE}/execute`, { method: 'POST', headers: headers(), body: JSON.stringify(opts) })
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>

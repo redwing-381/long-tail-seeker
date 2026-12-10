@@ -18,6 +18,7 @@ const dispatch = createDispatcher(
     return 'msg-id'
   },
   { info() {}, warn() {} } as unknown as Console,
+  async () => null,
 )
 const app = createApp({ db, dispatch })
 let base = ''

@@ -57,12 +57,31 @@ export async function removeToken(db: DB, address: string, mint: string): Promis
   )
 }
 
-export async function watchList(db: DB, address: string): Promise<TokenRisk[]> {
-  const out: TokenRisk[] = []
-  for (const mint of watchedMints(db, address)) {
-    const cached = loadTokenRisk(db, mint)
-    if (cached) out.push(cached.risk)
-  }
+// The watch list, with any card older than RISK_MAX_AGE_MS rebuilt from fresh data so
+// prices and rule changes reach the list (not only the token page). The held value comes
+// from the last wallet import, so it is kept; on a CoinGecko error the stored card stands.
+export async function watchList(
+  db: DB,
+  address: string,
+  refresh: (mint: string) => Promise<TokenRisk> = (mint) => riskForMint(db, mint, undefined, 0),
+): Promise<TokenRisk[]> {
+  const cards = watchedMints(db, address)
+    .map((mint) => loadTokenRisk(db, mint))
+    .filter((c) => c !== null)
+  const out = await mapLimit(cards, 4, async (cached) => {
+    if (Date.now() - cached.updatedAt < RISK_MAX_AGE_MS) return cached.risk
+    try {
+      const fresh = await refresh(cached.risk.mint)
+      if (fresh.valueUsd === null && cached.risk.valueUsd !== null) {
+        const kept = { ...fresh, valueUsd: cached.risk.valueUsd }
+        saveTokenRisk(db, kept)
+        return kept
+      }
+      return fresh
+    } catch {
+      return cached.risk
+    }
+  })
   return out
 }
 

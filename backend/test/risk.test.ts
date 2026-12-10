@@ -53,4 +53,14 @@ describe('buildTokenRisk', () => {
     const r = buildTokenRisk(token(), info({ devHoldingPct: 0 }))
     assert.ok(r.riskReasons.includes('Developer wallet has already sold out'))
   })
+  it('does not count a sold-out developer against an established token with deep liquidity', () => {
+    const r = buildTokenRisk(token({ totalReserveUsd: 1_300_000 }), info({ devHoldingPct: 0 }))
+    assert.ok(!r.riskReasons.includes('Developer wallet has already sold out'))
+    assert.equal(r.riskLevel, 'low')
+    assert.equal(r.devHoldingPct, 0)
+  })
+  it('still flags a sold-out developer when liquidity is unknown', () => {
+    const r = buildTokenRisk(token({ totalReserveUsd: null }), info({ devHoldingPct: 0 }))
+    assert.ok(r.riskReasons.includes('Developer wallet has already sold out'))
+  })
 })

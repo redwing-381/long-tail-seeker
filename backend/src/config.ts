@@ -30,7 +30,10 @@ export const rules = {
   devSell: { warnPct: 10, warnUsd: 5000, criticalPct: 50 },
   lpRemove: { warnPct: 25, criticalPct: 60, minUsd: 100 },
   whaleDump: { pct: 50, windowMs: 10 * 60 * 1000, topN: 10, minUsd: 500 },
-  staticWarnings: { devHoldingPct: 20, top10Pct: 50 },
+  // A developer holding 0% is a red flag on a fresh token (they dumped), but normal on an
+  // established one whose supply is spread out. Above this much pool liquidity it isn't
+  // counted (the "Developer holds 0%" fact still shows).
+  staticWarnings: { devHoldingPct: 20, top10Pct: 50, soldOutMaxLiquidityUsd: 500_000 },
 }
 
 export const DEXES_WITH_LIQUIDITY_EVENTS = new Set(['pumpswap', 'meteora-damm-v2'])

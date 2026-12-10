@@ -27,7 +27,8 @@ export function buildTokenRisk(token: TokenData, info: TokenInfo, holding?: Hold
     reasons.push(`Top 10 holders own ${round(info.top10Pct)}% of supply`)
     score += 1
   }
-  if (info.devAddress && info.devHoldingPct === 0) {
+  const deepLiquidity = token.totalReserveUsd !== null && token.totalReserveUsd >= sw.soldOutMaxLiquidityUsd
+  if (info.devAddress && info.devHoldingPct === 0 && !deepLiquidity) {
     reasons.push('Developer wallet has already sold out')
     score += 1
   }

@@ -14,9 +14,11 @@ const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 // Jupiter is faked; everything else (the server, SQLite) is real.
 const realFetch = globalThis.fetch
 let executeBody: Record<string, unknown> = {}
+let lastOrderUrl: URL | null = null
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const url = String(input instanceof URL ? input.href : input instanceof Request ? input.url : input)
-  if (url.startsWith('https://api.jup.ag/swap/v2/order'))
+  if (url.startsWith('https://api.jup.ag/swap/v2/order')) {
+    lastOrderUrl = new URL(url)
     return Response.json({
       transaction: 'AAAA',
       requestId: 'req-1',
@@ -31,6 +33,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
       routePlan: [],
       router: 'okx',
     })
+  }
   if (url.startsWith('https://api.jup.ag/swap/v2/execute')) return Response.json(executeBody)
   if (url.includes('coingecko.com') || url.includes('geckoterminal.com')) return Response.json({}, { status: 503 })
   return realFetch(input, init)
@@ -89,6 +92,8 @@ describe('exit history', () => {
       session,
     )
     assert.equal(q.status, 200)
+    // Only Jupiter's own router: Solflare blocked sales routed through outside routers.
+    assert.equal(lastOrderUrl?.searchParams.get('excludeRouters'), 'okx,dflow,jupiterz')
 
     const restarted = await start() // same database, fresh process state
     executeBody = {

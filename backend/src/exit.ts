@@ -3,6 +3,11 @@
 // Works keyless at 0.5 RPS; set JUPITER_API_KEY for more.
 
 const BASE = 'https://api.jup.ag/swap/v2'
+// Route only through Jupiter's own router. Outside routers (OKX's DEX router, DFlow, JupiterZ
+// RFQ) call programs wallets don't know, and Solflare blocked such sales as a "scam site";
+// the sales that went through used Jupiter's program. The price cost is a few hundredths of a
+// percent. Override with JUPITER_EXCLUDE_ROUTERS (empty allows every router).
+export const EXCLUDED_ROUTERS = process.env.JUPITER_EXCLUDE_ROUTERS ?? 'okx,dflow,jupiterz'
 
 export const OUT_MINTS = {
   USDC: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
@@ -53,6 +58,7 @@ export async function exitQuote(opts: {
   url.searchParams.set('outputMint', opts.outMint)
   url.searchParams.set('amount', opts.amount)
   url.searchParams.set('taker', opts.taker)
+  if (EXCLUDED_ROUTERS) url.searchParams.set('excludeRouters', EXCLUDED_ROUTERS)
   const res = await fetch(url, { headers: headers() })
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
   if (!res.ok || body.errorCode || body.error) {

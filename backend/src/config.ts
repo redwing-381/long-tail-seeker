@@ -14,8 +14,13 @@ export const config = {
     (process.env.RAILWAY_VOLUME_MOUNT_PATH
       ? `${process.env.RAILWAY_VOLUME_MOUNT_PATH}/exit-alarm.db`
       : './data/exit-alarm.db'),
-  // The host of the app's MWA identity URI, so the wallet sees the sign-in come from the same origin.
-  siwsDomain: process.env.SIWS_DOMAIN ?? 'long-tail-seeker-production.up.railway.app',
+  // Hosts the app's MWA identity URI may use; a sign-in must name one of them. The first is the
+  // default. Each challenge names the host the request came in on, so an app on an older domain
+  // keeps signing in while a newer one moves (set SIWS_DOMAINS, comma-separated, on the host).
+  siwsDomains: (process.env.SIWS_DOMAINS ?? process.env.SIWS_DOMAIN ?? 'long-tail-seeker-production.up.railway.app')
+    .split(',')
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean),
   sessionDays: num('SESSION_DAYS', 30),
   nonceTtlSeconds: 300,
   // Per-session request budget for authenticated routes (protects the CoinGecko quota).

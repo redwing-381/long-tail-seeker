@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Exit Alarm: a rug-pull alarm for your Solana tokens</title>
+    <meta
+      name="description"
+      content="Exit Alarm is an Android app that alerts you when a token's developer sells or its liquidity is pulled. Open source, built for the Solana Seeker."
+    />
+    <link rel="icon" href="/icon.png" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #f4f4f5;
+        --muted: #a1a1aa;
+        --line: #27272a;
+        --brand: #f0563f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #0b0b0d;
+        color: var(--ink);
+        font:
+          16px/1.55 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      main {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 56px 24px 48px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      header img {
+        width: 64px;
+        height: 64px;
+        border-radius: 16px;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.15;
+        margin: 0;
+      }
+      .tag {
+        color: var(--muted);
+        margin: 4px 0 0;
+      }
+      h2 {
+        font-size: 15px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        margin: 36px 0 8px;
+      }
+      ul {
+        padding-left: 20px;
+        margin: 0;
+      }
+      li {
+        margin: 6px 0;
+      }
+      a {
+        color: var(--ink);
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 28px;
+      }
+      .button {
+        display: inline-block;
+        padding: 12px 18px;
+        border-radius: 999px;
+        background: var(--ink);
+        color: #0b0b0d;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .button.secondary {
+        background: transparent;
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+      .note {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin-top: 28px;
+        color: var(--muted);
+      }
+      .note strong {
+        color: var(--ink);
+      }
+      footer {
+        margin-top: 40px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/icon.png" alt="" width="64" height="64" />
+        <div>
+          <h1>Exit Alarm</h1>
+          <p class="tag">A rug-pull alarm for the Solana tokens on your phone.</p>
+        </div>
+      </header>
+
+      <div class="actions">
+        <a class="button" href="https://github.com/redwing-381/long-tail-seeker/releases/latest"
+          >Download for Android</a
+        >
+        <a class="button secondary" href="https://github.com/redwing-381/long-tail-seeker">Source code</a>
+      </div>
+
+      <h2>What it does</h2>
+      <ul>
+        <li>Watches the small tokens you hold, around the clock.</li>
+        <li>Alerts your phone when a token's developer wallet sells, liquidity is pulled, or a top holder dumps.</li>
+        <li>Lets you sell from the alert: you see a Jupiter quote first, and your own wallet signs it.</li>
+      </ul>
+
+      <div class="note">
+        <strong>This site never asks you to connect a wallet.</strong> It's the server behind the Exit Alarm Android
+        app. The app signs in and sells through Mobile Wallet Adapter, and your wallet shows every transaction before
+        anything is sent. Nothing here can move your funds.
+      </div>
+
+      <h2>Built with</h2>
+      <ul>
+        <li>
+          Market and on-chain data provided by <a href="https://www.coingecko.com/">CoinGecko</a> and
+          <a href="https://www.geckoterminal.com/">GeckoTerminal</a>.
+        </li>
+        <li>Swaps routed by <a href="https://jup.ag/">Jupiter</a>.</li>
+        <li>
+          Wallet connection through <a href="https://docs.solanamobile.com/">Solana Mobile</a>'s Mobile Wallet Adapter.
+        </li>
+      </ul>
+
+      <footer>
+        Built for the Long Tail hackathon (CoinGecko × Superteam), Seeker Mobile track. Open source under Apache 2.0.
+        Risk levels and alerts are Exit Alarm's own analysis, not financial advice.
+      </footer>
+    </main>
+  </body>
+</html>

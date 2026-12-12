@@ -72,6 +72,7 @@ Read the relevant PRD section before touching a module.
 | Real phone: sign-in signed in Solflare, then "Can't reach the Exit Alarm server" | Android 15+/HyperOS firewalls background apps (`blocked=APP_BACKGROUND`); the app called the server ~40 ms before it was back in front | `afterWalletReturn()` waits for `AppState` active and retries a refused request once; used for SIWS verify and exit execute |
 | Real phone (Solflare): "Signed message is not a Sign-In with Solana message" | Solflare sends `signed_message` as **unpadded** base64; the old check required length % 4 == 0 | Same decoder fix; logcat shows `[sign-in] message: base64` |
 | Real phone: Solflare opens but never shows the request; app logs repeat `WebSockets error` | Solflare's own "Back up your wallet" screen sits in front and its MWA server never starts | Finish the backup in Solflare first. A few `ECONNREFUSED` retries in the first ~4 s are normal |
+| Real phone: Solflare signs, then "The sale didn't go through: Transaction expired" (Jupiter /execute -1005) | The sell screen kept one Jupiter order forever; sliding again after a wallet cancel sent a transaction whose blockhash had expired (~1 min) | The quote refreshes every 20 s while on screen and one older than 25 s is re-fetched, not sent (`exit-feature-entry.tsx`). Real sales verified on Solflare 2026-12-12 |
 | App edits don't show up after saving | Metro was started with `CI=1`, which turns off file watching | Start Metro without `CI=1` (stdin from `/dev/null`) while iterating on UI |
 
 ## Decided: do not revisit

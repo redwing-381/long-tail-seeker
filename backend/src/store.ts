@@ -1,7 +1,7 @@
 // Data access over SQLite. Every function takes the db so tests can use :memory:.
 import { randomBytes } from 'node:crypto'
 import type { DB } from './db.ts'
-import type { Incident, TokenRisk } from './types.ts'
+import type { ExitRecord, Incident, TokenRisk } from './types.ts'
 
 const now = () => Date.now()
 
@@ -231,4 +231,45 @@ export function alertsFor(
     alerts: rows.map(rowToIncident),
     next: rows.length === limit ? String(rows[rows.length - 1].rid) : null,
   }
+}
+
+export function insertExit(db: DB, address: string, e: ExitRecord): void {
+  db.prepare(
+    `insert or ignore into exits (signature, address, mint, symbol, name, image_url, in_amount, in_decimals,
+       out_mint, out_amount, in_usd, out_usd, at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    e.signature,
+    address,
+    e.mint,
+    e.symbol,
+    e.name,
+    e.imageUrl,
+    e.inAmount,
+    e.inDecimals,
+    e.outMint,
+    e.outAmount,
+    e.inUsd,
+    e.outUsd,
+    e.at,
+  )
+}
+
+export function exitsFor(db: DB, address: string, limit = 100): ExitRecord[] {
+  const rows = db
+    .prepare('select * from exits where address = ? order by at desc limit ?')
+    .all(address, limit) as Record<string, unknown>[]
+  return rows.map((r) => ({
+    signature: String(r.signature),
+    mint: String(r.mint),
+    symbol: String(r.symbol),
+    name: String(r.name),
+    imageUrl: (r.image_url as string | null) ?? null,
+    inAmount: String(r.in_amount),
+    inDecimals: (r.in_decimals as number | null) ?? null,
+    outMint: String(r.out_mint),
+    outAmount: String(r.out_amount),
+    inUsd: (r.in_usd as number | null) ?? null,
+    outUsd: (r.out_usd as number | null) ?? null,
+    at: Number(r.at),
+  }))
 }

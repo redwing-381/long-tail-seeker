@@ -67,3 +67,19 @@ export type LiquidityEvent = {
 }
 
 export type ChainEvent = TradeEvent | LiquidityEvent
+
+// A sale made through Exit Alarm that landed on-chain. Amounts are raw (smallest units).
+export type ExitRecord = {
+  signature: string
+  mint: string
+  symbol: string
+  name: string
+  imageUrl: string | null
+  inAmount: string
+  inDecimals: number | null
+  outMint: string
+  outAmount: string
+  inUsd: number | null
+  outUsd: number | null
+  at: number
+}

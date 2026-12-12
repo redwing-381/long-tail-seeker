@@ -64,6 +64,58 @@ describe('API', () => {
     assert.equal(r.json.ok, true)
   })
 
+  it('serves the app icon and Digital Asset Links for wallets', async () => {
+    const icon = await fetch(base + '/icon.png')
+    assert.equal(icon.status, 200)
+    assert.equal(icon.headers.get('content-type'), 'image/png')
+    const png = Buffer.from(await icon.arrayBuffer())
+    assert.equal(png.subarray(1, 4).toString(), 'PNG')
+
+    const links = await fetch(base + '/.well-known/assetlinks.json')
+    const body = (await links.json()) as { target: { package_name: string; sha256_cert_fingerprints: string[] } }[]
+    assert.equal(body[0].target.package_name, 'com.redwing381.exitalarm')
+    assert.match(body[0].target.sha256_cert_fingerprints[0], /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/)
+  })
+
+  it('signs the challenge for the server host, so the wallet sees one origin', async () => {
+    const ch = await call('POST', '/v1/auth/siws/challenge')
+    assert.equal(ch.json.domain, 'long-tail-seeker-production.up.railway.app')
+  })
+
+  it("lists only this wallet's sales, newest first", async () => {
+    const a = wallet()
+    const b = wallet()
+    const session = String((await signIn(a)).json.session)
+    const sale = (signature: string, at: number) => ({
+      signature,
+      mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
+      symbol: 'Bonk',
+      name: 'Bonk',
+      imageUrl: null,
+      inAmount: '14258010050',
+      inDecimals: 5,
+      outMint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+      outAmount: '269000',
+      inUsd: 0.27,
+      outUsd: 0.269,
+      at,
+    })
+    store.insertExit(db, a.address, sale('sigOld', 1000))
+    store.insertExit(db, a.address, sale('sigNew', 2000))
+    store.insertExit(db, a.address, sale('sigNew', 2000)) // same signature twice: one row
+    store.insertExit(db, b.address, sale('sigOther', 3000))
+
+    assert.equal((await call('GET', '/v1/exits')).status, 401)
+    const r = await call('GET', '/v1/exits', undefined, session)
+    assert.equal(r.status, 200)
+    const exits = r.json.exits as { signature: string; inDecimals: number }[]
+    assert.deepEqual(
+      exits.map((e) => e.signature),
+      ['sigNew', 'sigOld'],
+    )
+    assert.equal(exits[0].inDecimals, 5)
+  })
+
   it('signs in with SIWS and refuses a reused nonce', async () => {
     const w = wallet()
     const ok = await signIn(w)

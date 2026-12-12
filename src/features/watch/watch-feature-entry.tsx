@@ -22,7 +22,7 @@ import { usePalette } from '@/features/ui/tokens'
 import { useWatchList } from '@/features/watch/data-access/use-watch'
 import { WatchUiAddToken } from '@/features/watch/ui/watch-ui-add-token'
 import { WatchUiTokenRow } from '@/features/watch/ui/watch-ui-token-row'
-import { formatError } from '@/features/wallet/util/format-error'
+import { friendlyError } from '@/features/wallet/util/format-error'
 
 export function WatchFeatureEntry() {
   const session = useSession()
@@ -44,7 +44,7 @@ function StatusCard({ count, total, held }: { count: number; held: number; total
       <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
         <PulseDot color={armed ? p.safe : pending ? p.muted : p.warn} />
         <Txt style={{ color: armed ? p.safe : pending ? p.muted : p.warn }} variant="label">
-          {armed ? 'Alarm on' : pending ? 'Setting up alerts…' : 'Push alerts off'}
+          {armed ? 'Alerts on' : pending ? 'Setting up alerts…' : 'Notifications off'}
         </Txt>
       </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -100,7 +100,7 @@ function PushNotice() {
   const push = usePush()
   if (push.status !== 'denied' && push.status !== 'error') return null
   return (
-    <Notice title={push.status === 'denied' ? 'Notifications are off' : 'Push alerts aren’t set up'}>
+    <Notice title={push.status === 'denied' ? 'Notifications are off' : 'Notifications aren’t set up'}>
       {push.status === 'denied'
         ? 'Alerts will only show inside the app. Turn on notifications for Exit Alarm in Android settings.'
         : 'Alerts will only show inside the app for now. Restart the app to try again.'}
@@ -155,7 +155,7 @@ function WatchList({ address }: { address: string }) {
 
       {importWallet.error ? (
         <Notice title="Couldn’t re-import" tone="danger">
-          {formatError(importWallet.error)}
+          {friendlyError(importWallet.error)}
         </Notice>
       ) : null}
 
@@ -183,7 +183,7 @@ function WatchList({ address }: { address: string }) {
           title="Couldn’t load your watch list"
           tone="danger"
         >
-          {formatError(watch.error)}
+          {friendlyError(watch.error)}
         </EmptyState>
       ) : tokens.length === 0 ? (
         <EmptyState icon="search-outline" title="Nothing to watch yet">

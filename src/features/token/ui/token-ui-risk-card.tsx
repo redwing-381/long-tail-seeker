@@ -95,8 +95,9 @@ function Tile({ label, value, warn, wide }: { label: string; value: string; warn
   )
 }
 
+// Mint and freeze authority, asked as plain questions: can the developer still do this?
 function authority(live: boolean | undefined) {
-  return live === undefined ? '—' : live ? 'Still live' : 'Revoked'
+  return live === undefined ? '—' : live ? 'Yes' : 'No'
 }
 
 // The facts behind the risk level, straight from CoinGecko token info.
@@ -111,8 +112,12 @@ export function TokenUiRiskCard({ token }: { token: TokenRisk }) {
           warn={(token.devHoldingPct ?? 0) >= 20}
         />
         <Tile label="Top 10 holders own" value={fmtPct(token.top10Pct)} warn={(token.top10Pct ?? 0) >= 50} />
-        <Tile label="Mint authority" value={authority(token.mintAuthorityLive)} warn={token.mintAuthorityLive} />
-        <Tile label="Freeze authority" value={authority(token.freezeAuthorityLive)} warn={token.freezeAuthorityLive} />
+        <Tile label="Can mint more tokens" value={authority(token.mintAuthorityLive)} warn={token.mintAuthorityLive} />
+        <Tile
+          label="Can freeze your tokens"
+          value={authority(token.freezeAuthorityLive)}
+          warn={token.freezeAuthorityLive}
+        />
         <Tile
           label="Pool liquidity"
           value={fmtUsd(token.liquidityUsd)}
@@ -169,7 +174,7 @@ export function TokenUiCoverageCard({ token }: { token: TokenRisk }) {
       <CoverageRow
         detail={
           lpRemove
-            ? 'Liquidity removals from its main pools.'
+            ? 'Liquidity pulled from its main pools.'
             : 'Not available on this exchange yet (CoinGecko tracks PumpSwap and Meteora DAMM v2).'
         }
         label="Liquidity pulls"

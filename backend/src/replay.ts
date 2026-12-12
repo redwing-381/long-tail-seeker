@@ -126,7 +126,9 @@ export function startReplay(dispatch: Dispatch, scenarioId: string, owner: strin
       run.status = 'done'
     } catch (e) {
       run.status = 'failed'
-      run.error = e instanceof Error ? e.message.slice(0, 200) : String(e)
+      // The raw reason goes to the log; the app shows a plain sentence.
+      console.warn(`[replay] ${run.id} failed: ${e instanceof Error ? e.message.slice(0, 200) : String(e)}`)
+      run.error = 'The replay stopped early. Try again in a moment.'
     }
   })()
   return run

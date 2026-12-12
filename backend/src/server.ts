@@ -28,7 +28,7 @@ const b64 = (s: string, field: string): Uint8Array => {
   return new Uint8Array(buf)
 }
 const mintParam = (m: string) => {
-  if (!isSolanaAddress(m)) throw new HttpError(400, 'Not a Solana token address')
+  if (!isSolanaAddress(m)) throw new HttpError(400, 'That isn’t a Solana token address. Check you copied all of it.')
   return m
 }
 
@@ -49,7 +49,7 @@ export function buildRouter(deps: AppDeps): Router {
   r.add('POST', '/v1/auth/siws/verify', (ctx) => {
     const b = obj(ctx.body)
     const address = str(b, 'address', 64)
-    if (!isSolanaAddress(address)) throw new HttpError(400, 'Not a Solana address')
+    if (!isSolanaAddress(address)) throw new HttpError(400, 'That isn’t a Solana wallet address.')
     const check = checkSiws({
       address,
       signedMessage: b64(str(b, 'signedMessage', 8192), 'signedMessage'),
@@ -57,9 +57,12 @@ export function buildRouter(deps: AppDeps): Router {
       expectedDomain: config.siwsDomain,
       now: new Date(),
     })
-    if (!check.ok) throw new HttpError(401, check.reason)
+    if (!check.ok) {
+      console.warn(`[siws] rejected: ${check.reason}`)
+      throw new HttpError(401, 'We couldn’t verify your wallet’s signature. Try signing in again.')
+    }
     if (!check.fields.nonce || !store.consumeNonce(db, check.fields.nonce, config.nonceTtlSeconds)) {
-      throw new HttpError(401, 'Sign-in nonce is unknown, used or expired. Start sign-in again.')
+      throw new HttpError(401, 'Sign-in took too long. Try again.')
     }
     const s = store.createSession(db, address, config.sessionDays)
     return { session: s.token, address, expiresAt: new Date(s.expiresAt).toISOString() }
@@ -185,7 +188,7 @@ export function buildRouter(deps: AppDeps): Router {
     '/v1/demo/runs/:id',
     (ctx) => {
       const run = getRun(ctx.params.id, ctx.address!)
-      if (!run) throw new HttpError(404, 'Run not found')
+      if (!run) throw new HttpError(404, 'This replay has ended. Start it again.')
       return run
     },
     { auth: true },
@@ -208,8 +211,8 @@ export function createApp(deps: AppDeps) {
         const auth = req.headers.authorization ?? ''
         const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
         const address = token ? store.sessionAddress(deps.db, token) : null
-        if (!address) throw new HttpError(401, 'Sign in first')
-        if (!allow(token)) throw new HttpError(429, 'Too many requests, slow down')
+        if (!address) throw new HttpError(401, 'Your sign-in expired. Sign in again.')
+        if (!allow(token)) throw new HttpError(429, 'Too many requests. Wait a few seconds and try again.')
         ctx.address = address
         ctx.token = token
       }
@@ -222,11 +225,14 @@ export function createApp(deps: AppDeps) {
         // Never echo upstream bodies verbatim; they can include request details.
         const status = e.status === 404 ? 404 : e.status === 429 ? 503 : 502
         return send(res, status, {
-          error: e.status === 404 ? 'Token not found on GeckoTerminal' : 'Market data is unavailable right now',
+          error:
+            e.status === 404
+              ? 'We couldn’t find this token on GeckoTerminal. Check the address.'
+              : 'Market data isn’t available right now. Try again in a moment.',
         })
       }
       console.error('[http] unexpected error', e)
-      send(res, 500, { error: 'Something went wrong' })
+      send(res, 500, { error: 'The Exit Alarm server had a problem. Try again in a moment.' })
     }
   })
 }

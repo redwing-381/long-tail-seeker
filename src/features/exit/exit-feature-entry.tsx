@@ -29,7 +29,7 @@ import { Txt } from '@/features/ui/text'
 import { usePalette } from '@/features/ui/tokens'
 import { useToken } from '@/features/watch/data-access/use-watch'
 import { WatchUiTokenAvatar } from '@/features/watch/ui/watch-ui-token-avatar'
-import { formatError } from '@/features/wallet/util/format-error'
+import { formatError, friendlyError } from '@/features/wallet/util/format-error'
 
 const PORTIONS = [25, 50, 100] as const
 const HIGH_IMPACT_PCT = 5
@@ -39,19 +39,26 @@ function quoteErrorText(error: unknown) {
     if (error.code === 'NO_ROUTE') return 'No exit route right now. There isn’t enough liquidity to sell this token.'
     if (error.code === 'INSUFFICIENT_FUNDS')
       return 'This wallet doesn’t hold enough of the token, or enough SOL for the fee.'
-    if (error.code === 'UPSTREAM') return 'The swap service didn’t answer. Try again in a moment.'
+    if (error.code === 'UPSTREAM') return 'Jupiter didn’t answer. Try again in a moment.'
   }
-  return formatError(error)
+  return friendlyError(error)
 }
 
 function isCancel(error: unknown) {
   return /cancel|declin|reject|CancellationException/i.test(formatError(error))
 }
 
-function Row({ label, value, tone }: { label: string; value: string; tone?: 'brand' | 'warn' }) {
+function Row({ hint, label, value, tone }: { hint?: string; label: string; value: string; tone?: 'brand' | 'warn' }) {
   return (
     <View style={{ flexDirection: 'row', gap: 16, justifyContent: 'space-between' }}>
-      <Txt tone="muted">{label}</Txt>
+      <View style={{ flexShrink: 1, gap: 1 }}>
+        <Txt tone="muted">{label}</Txt>
+        {hint ? (
+          <Txt tone="faint" variant="caption">
+            {hint}
+          </Txt>
+        ) : null}
+      </View>
       <Txt numeric style={{ flexShrink: 1, textAlign: 'right' }} tone={tone ?? 'ink'} variant="bodyStrong">
         {value}
       </Txt>
@@ -170,7 +177,7 @@ export function ExitFeatureEntry({ mint }: { mint: string }) {
 
       {balance.error ? (
         <Notice title="Couldn’t read your balance" tone="danger">
-          {formatError(balance.error)}
+          {friendlyError(balance.error, 'Check your connection and try again.')}
         </Notice>
       ) : raw === 0n ? (
         <Enter index={1}>
@@ -223,8 +230,8 @@ export function ExitFeatureEntry({ mint }: { mint: string }) {
       )}
 
       {walletMismatch ? (
-        <Notice title="Different wallet account" tone="danger">
-          Your wallet is on another account than the one you signed in with. Sign out and sign in again.
+        <Notice title="Your wallet switched accounts" tone="danger">
+          Switch back to the account you signed in with, or sign out and sign in with this one.
         </Notice>
       ) : null}
 
@@ -241,7 +248,7 @@ export function ExitFeatureEntry({ mint }: { mint: string }) {
         </Enter>
       ) : null}
       {quote.error ? (
-        <Notice title="No quote" tone="danger">
+        <Notice title="Can’t get a price right now" tone="danger">
           {quoteErrorText(quote.error)}
         </Notice>
       ) : null}
@@ -263,9 +270,24 @@ export function ExitFeatureEntry({ mint }: { mint: string }) {
             <Divider />
             <Row label="You sell" value={`${fmtTokenAmount(q.inAmount, balance.data.decimals)} ${symbol}`} />
             <Row label="Value" value={fmtUsd(q.inUsdValue)} />
-            <Row label="Price impact" tone={highImpact ? 'brand' : undefined} value={fmtPct(impact, 2)} />
-            {q.slippageBps !== null ? <Row label="Max slippage" value={fmtPct(q.slippageBps / 100, 2)} /> : null}
-            <Row label="Route" value={q.route.length ? q.route.join(' → ') : '—'} />
+            <Row
+              hint="How much your sale moves the price"
+              label="Price impact"
+              tone={highImpact ? 'brand' : undefined}
+              value={fmtPct(impact, 2)}
+            />
+            {q.slippageBps !== null ? (
+              <Row
+                hint="If the price moves more, the sale cancels"
+                label="Max slippage"
+                value={fmtPct(q.slippageBps / 100, 2)}
+              />
+            ) : null}
+            <Row
+              hint="The pools your sale goes through"
+              label="Route"
+              value={q.route.length ? q.route.join(' → ') : '—'}
+            />
             <Txt tone="faint" variant="caption">
               Quote by Jupiter{q.router ? ` via ${q.router}` : ''}. It expires quickly; refresh it if your wallet says
               it’s too old.
@@ -287,13 +309,13 @@ export function ExitFeatureEntry({ mint }: { mint: string }) {
                 Nothing was sent. Slide again when you’re ready.
               </Notice>
             ) : (
-              <Notice title="Couldn’t send the swap" tone="danger">
+              <Notice title="Couldn’t send the sale" tone="danger">
                 {quoteErrorText(swap.error)}
               </Notice>
             )
           ) : null}
           {result && !succeeded ? (
-            <Notice title="The swap failed" tone="danger">
+            <Notice title="The sale didn’t go through" tone="danger">
               {result.error ?? 'Get a new quote and try again.'}
             </Notice>
           ) : null}

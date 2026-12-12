@@ -14,7 +14,7 @@ import { Txt } from '@/features/ui/text'
 import { usePalette } from '@/features/ui/tokens'
 import { useRemoveToken, useToken } from '@/features/watch/data-access/use-watch'
 import { WatchUiTokenAvatar } from '@/features/watch/ui/watch-ui-token-avatar'
-import { formatError } from '@/features/wallet/util/format-error'
+import { friendlyError } from '@/features/wallet/util/format-error'
 
 // F3 step 1: the incident timeline for one token, with its risk profile and the exit.
 export function TokenFeatureDetail({ incidentId, mint }: { incidentId?: string; mint: string }) {
@@ -49,7 +49,7 @@ export function TokenFeatureDetail({ incidentId, mint }: { incidentId?: string; 
           title="Couldn’t load this token"
           tone="danger"
         >
-          {formatError(token.error)}
+          {friendlyError(token.error)}
         </EmptyState>
       </Screen>
     )
@@ -108,7 +108,7 @@ export function TokenFeatureDetail({ incidentId, mint }: { incidentId?: string; 
           <Card tone="alt" style={{ alignItems: 'center', flexDirection: 'row', gap: 12 }}>
             <Ionicons color={p.safe} name="shield-checkmark" size={22} />
             <Txt style={{ flex: 1 }} tone="soft">
-              All quiet. You’ll get a push the moment the developer sells or liquidity is pulled.
+              All quiet. You’ll get an alert the moment the developer sells or liquidity is pulled.
             </Txt>
           </Card>
         ) : (

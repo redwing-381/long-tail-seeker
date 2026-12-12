@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '@/features/api/data-access/api-client'
-import type { TokenDetail, TokenRisk, WalletToken } from '@/features/api/data-access/api-types'
+import type { TokenDetail, TokenPick, TokenRisk, WalletToken } from '@/features/api/data-access/api-types'
 import { useSession } from '@/features/session/data-access/use-session'
 
 export function useWatchList() {
@@ -34,13 +34,38 @@ export function useWalletTokens(enabled = true) {
   })
 }
 
+// Popular Solana meme coins (CoinGecko, refreshed hourly on the server).
+export function usePopularTokens(enabled = true) {
+  const session = useSession()
+  return useQuery({
+    enabled: !!session && enabled,
+    queryFn: () => api<{ tokens: TokenPick[] }>('GET', '/v1/discover/popular'),
+    queryKey: ['popular-tokens'],
+    staleTime: 10 * 60_000,
+  })
+}
+
+// Tokens matching a name or symbol. Pass the debounced text; under 2 characters it doesn't run.
+export function useTokenSearch(query: string) {
+  const session = useSession()
+  const q = query.trim()
+  return useQuery({
+    enabled: !!session && q.length >= 2,
+    placeholderData: (previous) => previous,
+    queryFn: () => api<{ tokens: TokenPick[] }>('GET', `/v1/discover/search?q=${encodeURIComponent(q)}`),
+    queryKey: ['token-search', q.toLowerCase()],
+    staleTime: 60_000,
+  })
+}
+
+const WATCH_STATE_KEYS = [['watch'], ['wallet-tokens'], ['popular-tokens'], ['token-search']]
+
 export function useAddToken() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (mint: string) => api<{ token: TokenRisk }>('POST', '/v1/watch/tokens', { mint }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['watch'] })
-      void queryClient.invalidateQueries({ queryKey: ['wallet-tokens'] })
+      for (const queryKey of WATCH_STATE_KEYS) void queryClient.invalidateQueries({ queryKey })
     },
   })
 }
@@ -50,8 +75,7 @@ export function useRemoveToken() {
   return useMutation({
     mutationFn: (mint: string) => api<{ ok: boolean }>('DELETE', `/v1/watch/tokens/${mint}`),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['watch'] })
-      void queryClient.invalidateQueries({ queryKey: ['wallet-tokens'] })
+      for (const queryKey of WATCH_STATE_KEYS) void queryClient.invalidateQueries({ queryKey })
     },
   })
 }

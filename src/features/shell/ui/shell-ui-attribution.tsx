@@ -9,14 +9,16 @@ const GECKOTERMINAL_URL = 'https://www.geckoterminal.com/solana'
 
 // Rule 6: CoinGecko/GeckoTerminal attribution sits next to every block of their data.
 export function ShellUiAttribution({
+  href,
   label = 'On-chain data provided by GeckoTerminal',
   mint,
 }: {
+  href?: string
   label?: string
   mint?: string
 }) {
   const p = usePalette()
-  const url = mint ? `${GECKOTERMINAL_URL}/tokens/${mint}` : GECKOTERMINAL_URL
+  const url = href ?? (mint ? `${GECKOTERMINAL_URL}/tokens/${mint}` : GECKOTERMINAL_URL)
   return (
     <PressableScale
       accessibilityLabel={label}

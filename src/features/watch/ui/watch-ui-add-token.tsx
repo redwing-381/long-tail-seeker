@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import * as Clipboard from 'expo-clipboard'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { TextInput, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 
@@ -12,10 +12,22 @@ import { PressableScale } from '@/features/ui/pressable-scale'
 import { Card, Divider } from '@/features/ui/surface'
 import { Txt } from '@/features/ui/text'
 import { radius, usePalette } from '@/features/ui/tokens'
+import { WatchUiPopularTokens, WatchUiTokenSearchResults } from '@/features/watch/ui/watch-ui-discover'
 import { WatchUiWalletPicker } from '@/features/watch/ui/watch-ui-wallet-picker'
 import { friendlyError } from '@/features/wallet/util/format-error'
 
 const ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
+const SEARCH_DELAY_MS = 350
+
+// The text to search for, once typing pauses.
+function useDebounced(value: string, ms: number) {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(value), ms)
+    return () => clearTimeout(t)
+  }, [value, ms])
+  return settled
+}
 
 export function WatchUiAddToken({ onAdded }: { onAdded?: () => void }) {
   const p = usePalette()
@@ -25,7 +37,8 @@ export function WatchUiAddToken({ onAdded }: { onAdded?: () => void }) {
   const { shake, style: shakeStyle } = useShake()
   const value = mint.trim()
   const valid = ADDRESS_RE.test(value)
-  const showFormatHint = value.length > 0 && !valid
+  const searchText = useDebounced(valid ? '' : value, SEARCH_DELAY_MS)
+  const searching = !valid && value.length >= 2
 
   async function paste() {
     const text = (await Clipboard.getStringAsync().catch(() => '')).trim()
@@ -56,14 +69,9 @@ export function WatchUiAddToken({ onAdded }: { onAdded?: () => void }) {
         <View style={{ gap: 2 }}>
           <Txt variant="headline">Watch a token</Txt>
           <Txt tone="muted" variant="caption">
-            Tap a token you hold, or paste any token’s address. We’ll check it has a trading pool.
+            Search by name or symbol, pick one below, or paste an address.
           </Txt>
         </View>
-        <WatchUiWalletPicker onAdded={onAdded} />
-        <Divider />
-        <Txt tone="muted" variant="overline">
-          Or paste an address
-        </Txt>
         <View
           style={{
             alignItems: 'center',
@@ -77,7 +85,7 @@ export function WatchUiAddToken({ onAdded }: { onAdded?: () => void }) {
           }}
         >
           <TextInput
-            accessibilityLabel="Token address"
+            accessibilityLabel="Search tokens or paste an address"
             autoCapitalize="none"
             autoCorrect={false}
             editable={!add.isPending}
@@ -88,7 +96,7 @@ export function WatchUiAddToken({ onAdded }: { onAdded?: () => void }) {
             }}
             onFocus={() => setFocused(true)}
             onSubmitEditing={() => valid && submit()}
-            placeholder="Token address"
+            placeholder="Search name, symbol or address"
             placeholderTextColor={p.faint}
             returnKeyType="done"
             style={{ color: p.ink, flex: 1, fontSize: 15, minHeight: 50 }}
@@ -96,7 +104,7 @@ export function WatchUiAddToken({ onAdded }: { onAdded?: () => void }) {
           />
           {mint ? (
             <PressableScale
-              accessibilityLabel="Clear address"
+              accessibilityLabel="Clear search"
               accessibilityRole="button"
               feedback="none"
               hitSlop={8}
@@ -123,23 +131,30 @@ export function WatchUiAddToken({ onAdded }: { onAdded?: () => void }) {
             </PressableScale>
           )}
         </View>
-        {add.error ? (
-          <Txt tone="brand" variant="caption">
-            {friendlyError(add.error)}
-          </Txt>
-        ) : showFormatHint ? (
-          <Txt tone="faint" variant="caption">
-            A Solana address is 32 to 44 letters and numbers.
-          </Txt>
-        ) : null}
-        <Button
-          disabled={!valid}
-          icon="eye"
-          label={add.isPending ? 'Checking token…' : 'Watch token'}
-          loading={add.isPending}
-          onPress={submit}
-          size="md"
-        />
+        {valid ? (
+          <>
+            {add.error ? (
+              <Txt tone="brand" variant="caption">
+                {friendlyError(add.error)}
+              </Txt>
+            ) : null}
+            <Button
+              icon="eye"
+              label={add.isPending ? 'Checking token…' : 'Watch token'}
+              loading={add.isPending}
+              onPress={submit}
+              size="md"
+            />
+          </>
+        ) : searching ? (
+          <WatchUiTokenSearchResults onAdded={onAdded} query={searchText.length >= 2 ? searchText : value} />
+        ) : (
+          <>
+            <WatchUiWalletPicker onAdded={onAdded} />
+            <Divider />
+            <WatchUiPopularTokens onAdded={onAdded} />
+          </>
+        )}
       </Card>
     </Animated.View>
   )

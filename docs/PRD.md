@@ -130,6 +130,8 @@ POST /v1/exit/quote             { mint, amount, outMint, decimals? } → { quote
 POST /v1/exit/execute           { signedTransaction, requestId } → { status, signature, error }   (auth; 403 if the quote was for another wallet; a landed sale is saved for GET /v1/exits)
 GET  /v1/exits                   → { exits: ExitRecord[] }                   (auth; sales made through Exit Alarm, newest first; added 2026-12-12)
 GET  /v1/wallet/tokens           → { tokens: WalletToken[] }                 (auth; the signed-in wallet's tokens minus stablecoins, with a watched flag; added 2026-12-12)
+GET  /v1/discover/popular        → { tokens: TokenPick[] }                   (auth; top 20 Solana meme coins by market cap, CoinGecko /coins/markets + /coins/list; added 2026-12-13)
+GET  /v1/discover/search?q=      → { tokens: TokenPick[] }                   (auth; 2–64 chars; GeckoTerminal /onchain/search/pools, tokens listed on CoinGecko first, max 10; added 2026-12-13)
 GET  /icon.png, /.well-known/assetlinks.json   (public; the MWA identity icon and Digital Asset Links; identity uri = this server, SIWS domain = its host; added 2026-12-12)
 GET  /v1/demo/scenarios         → { scenarios: { id, title, summary, mint, pool, from, to }[] }
 POST /v1/demo/replay            { scenarioId } → { runId }                  (auth)
@@ -144,6 +146,7 @@ Alert     { id, mint, symbol, pool, rule: "DEV_SELL"|"LP_REMOVE"|"WHALE_DUMP", s
 Incident  = Alert (same shape; Alert is an Incident on a token you watch, or your own replay)
 ExitRecord = { signature, mint, symbol, name, imageUrl, inAmount, inDecimals, outMint, outAmount, inUsd, outUsd, at }   amounts raw
 WalletToken = { mint, symbol, name, imageUrl, balance, valueUsd, watched }
+TokenPick = { mint, symbol, name, imageUrl, priceUsd, marketCapUsd, liquidityUsd, listed, watched }   (listed = on CoinGecko; copycats usually aren't)
 ExitQuote { inputMint, outputMint, inAmount, outAmount, inUsdValue, outUsdValue, priceImpact, slippageBps,
             route: string[], router, requestId, expireAt }
 Push data { incidentId, mint, rule, replay: "true"|"false" }   on channel "exit-alerts"

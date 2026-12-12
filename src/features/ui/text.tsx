@@ -12,7 +12,8 @@ const VARIANTS: Record<Variant, TextStyle> = {
   headline: { fontFamily: font.bold, fontSize: 17, letterSpacing: -0.2, lineHeight: 22 },
   figure: { fontFamily: font.bold, fontSize: 28, fontVariant: ['tabular-nums'], letterSpacing: -0.5, lineHeight: 34 },
   body: { fontSize: 15, lineHeight: 22 },
-  bodyStrong: { fontSize: 15, fontWeight: '600', lineHeight: 22 },
+  // Row titles match the Manrope headings; plain body text stays in the system font for small-size reading.
+  bodyStrong: { fontFamily: font.bold, fontSize: 15, lineHeight: 22 },
   label: { fontFamily: font.semibold, fontSize: 14, lineHeight: 18 },
   caption: { fontSize: 12.5, lineHeight: 17 },
   overline: { fontFamily: font.bold, fontSize: 11.5, letterSpacing: 0.8, lineHeight: 14, textTransform: 'uppercase' },

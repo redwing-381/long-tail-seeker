@@ -58,7 +58,13 @@ export function ListRow({
   )
   if (!onPress) return body
   return (
-    <PressableScale accessibilityLabel={title} accessibilityRole={accessibilityRole} onPress={onPress} scaleTo={0.985}>
+    <PressableScale
+      accessibilityHint={detail}
+      accessibilityLabel={title}
+      accessibilityRole={accessibilityRole}
+      onPress={onPress}
+      scaleTo={0.985}
+    >
       {body}
     </PressableScale>
   )

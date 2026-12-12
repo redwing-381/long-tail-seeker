@@ -35,7 +35,7 @@ const dark: Palette = {
   ink: '#F4F5F7',
   inkSoft: '#C9CDD4',
   muted: '#8B93A1',
-  faint: '#5C6470',
+  faint: '#808896', // 4.6:1 on surfaceAlt (WCAG AA)
   onInk: '#0B0D10',
   brand: '#FF4D3D',
   brandSoft: '#2A1412',
@@ -58,14 +58,14 @@ const light: Palette = {
   ink: '#0E1116',
   inkSoft: '#2C323B',
   muted: '#646C78',
-  faint: '#9AA1AC',
+  faint: '#687079', // 4.6:1 on bg (WCAG AA)
   onInk: '#FFFFFF',
-  brand: '#E5372A',
+  brand: '#C92E23', // 4.7:1 on brandSoft
   brandSoft: '#FDECEA',
   brandInk: '#B42318',
-  safe: '#14935A',
+  safe: '#0F7F4C', // 4.5:1 on safeSoft
   safeSoft: '#E6F6EE',
-  warn: '#B7791F',
+  warn: '#986414', // 4.6:1 on warnSoft
   warnSoft: '#FDF3E1',
   info: '#2563EB',
   infoSoft: '#E8F0FE',

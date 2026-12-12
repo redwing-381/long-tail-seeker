@@ -12,7 +12,7 @@ import { PressableScale } from '@/features/ui/pressable-scale'
 import { Card } from '@/features/ui/surface'
 import { Txt } from '@/features/ui/text'
 import { radius, usePalette } from '@/features/ui/tokens'
-import { formatError } from '@/features/wallet/util/format-error'
+import { friendlyError } from '@/features/wallet/util/format-error'
 
 const ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
 
@@ -55,7 +55,7 @@ export function WatchUiAddToken({ onAdded }: { onAdded?: () => void }) {
         <View style={{ gap: 2 }}>
           <Txt variant="headline">Watch a token</Txt>
           <Txt tone="muted" variant="caption">
-            Paste the token’s mint address. We’ll check it has a trading pool.
+            Paste the token’s address. We’ll check it has a trading pool.
           </Txt>
         </View>
         <View
@@ -71,7 +71,7 @@ export function WatchUiAddToken({ onAdded }: { onAdded?: () => void }) {
           }}
         >
           <TextInput
-            accessibilityLabel="Token mint address"
+            accessibilityLabel="Token address"
             autoCapitalize="none"
             autoCorrect={false}
             editable={!add.isPending}
@@ -82,7 +82,7 @@ export function WatchUiAddToken({ onAdded }: { onAdded?: () => void }) {
             }}
             onFocus={() => setFocused(true)}
             onSubmitEditing={() => valid && submit()}
-            placeholder="Mint address"
+            placeholder="Token address"
             placeholderTextColor={p.faint}
             returnKeyType="done"
             style={{ color: p.ink, flex: 1, fontSize: 15, minHeight: 50 }}
@@ -90,7 +90,7 @@ export function WatchUiAddToken({ onAdded }: { onAdded?: () => void }) {
           />
           {mint ? (
             <PressableScale
-              accessibilityLabel="Clear"
+              accessibilityLabel="Clear address"
               accessibilityRole="button"
               feedback="none"
               hitSlop={8}
@@ -119,7 +119,7 @@ export function WatchUiAddToken({ onAdded }: { onAdded?: () => void }) {
         </View>
         {add.error ? (
           <Txt tone="brand" variant="caption">
-            {formatError(add.error)}
+            {friendlyError(add.error)}
           </Txt>
         ) : showFormatHint ? (
           <Txt tone="faint" variant="caption">

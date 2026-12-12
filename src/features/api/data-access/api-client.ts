@@ -43,7 +43,12 @@ export async function api<T>(method: Method, path: string, body?: unknown, opts:
   if (!res.ok) {
     // An expired or unknown session: drop it so the app asks for sign-in again.
     if (res.status === 401 && session && !opts.token && token === session.session) setSession(null)
-    const message = typeof json.error === 'string' ? json.error : `Request failed (${res.status})`
+    const message =
+      typeof json.error === 'string'
+        ? json.error
+        : res.status >= 500
+          ? 'The Exit Alarm server had a problem. Try again in a moment.'
+          : 'That didn’t work. Try again in a moment.'
     throw new ApiError(res.status, message, typeof json.code === 'string' ? json.code : null)
   }
   return json as T

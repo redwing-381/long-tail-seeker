@@ -12,7 +12,7 @@ import { Enter, Skeleton } from '@/features/ui/motion'
 import { EmptyState, Screen, StatusScrim } from '@/features/ui/screen'
 import { Txt } from '@/features/ui/text'
 import { usePalette } from '@/features/ui/tokens'
-import { formatError } from '@/features/wallet/util/format-error'
+import { friendlyError } from '@/features/wallet/util/format-error'
 
 function dayLabel(iso: string, now = new Date()) {
   const d = new Date(iso)
@@ -83,11 +83,11 @@ export function AlertsFeatureEntry() {
               title="Couldn’t load alerts"
               tone="danger"
             >
-              {formatError(alerts.error)}
+              {friendlyError(alerts.error)}
             </EmptyState>
           ) : (
             <EmptyState icon="notifications-outline" title="No alerts yet">
-              You’ll get a push the moment a developer sells or liquidity is pulled on a token you watch. To see one
+              You’ll get an alert the moment a developer sells or liquidity is pulled on a token you watch. To see one
               now, replay a real rug from Settings.
             </EmptyState>
           )

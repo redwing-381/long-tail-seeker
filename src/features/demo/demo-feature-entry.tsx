@@ -17,7 +17,7 @@ import { EmptyState, Screen } from '@/features/ui/screen'
 import { Card, Notice, Pill } from '@/features/ui/surface'
 import { Txt } from '@/features/ui/text'
 import { radius, usePalette } from '@/features/ui/tokens'
-import { formatError } from '@/features/wallet/util/format-error'
+import { friendlyError } from '@/features/wallet/util/format-error'
 
 // F4: replay a real past rug through the same detector at 30× speed. Pushes are real
 // and every alert is labelled "Replay" (rule 5).
@@ -30,7 +30,7 @@ export function DemoFeatureEntry() {
       <Enter>
         <Txt tone="soft">
           A replay feeds a real token’s historical trades and liquidity events from CoinGecko through the same detector
-          that watches live tokens, sped up 30×. The push alerts are real, and each one says Replay.
+          that watches live tokens, sped up 30×. The alerts are real, and each one says Replay.
         </Txt>
       </Enter>
       {!session ? (
@@ -47,7 +47,7 @@ export function DemoFeatureEntry() {
           title="Couldn’t load replays"
           tone="danger"
         >
-          {formatError(scenarios.error)}
+          {friendlyError(scenarios.error)}
         </EmptyState>
       ) : (
         scenarios.data.scenarios.map((s, i) => (
@@ -147,7 +147,7 @@ function ScenarioCard({ scenario }: { scenario: Scenario }) {
             <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
               <Ionicons color={p.muted} name="lock-closed" size={15} />
               <Txt tone="muted" variant="caption">
-                Lock your phone now: the push arrives within a few seconds.
+                Lock your phone now: the alert arrives within a few seconds.
               </Txt>
             </View>
           ) : status === 'done' ? (
@@ -164,11 +164,11 @@ function ScenarioCard({ scenario }: { scenario: Scenario }) {
       ) : null}
 
       {push.status !== 'ready' && push.status !== 'pending' ? (
-        <Notice title="Push isn’t available here">Alerts will show in the Alerts tab only.</Notice>
+        <Notice title="Notifications aren’t set up">Alerts will show in the Alerts tab only.</Notice>
       ) : null}
       {start.error ? (
         <Notice title="Couldn’t start the replay" tone="danger">
-          {formatError(start.error)}
+          {friendlyError(start.error)}
         </Notice>
       ) : null}
 

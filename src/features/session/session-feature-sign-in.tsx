@@ -12,7 +12,7 @@ import { Enter, useShake } from '@/features/ui/motion'
 import { Notice } from '@/features/ui/surface'
 import { Txt } from '@/features/ui/text'
 import { usePalette } from '@/features/ui/tokens'
-import { formatError } from '@/features/wallet/util/format-error'
+import { formatError, friendlyError } from '@/features/wallet/util/format-error'
 
 const STAGES: { key: SignInStage; label: string }[] = [
   { key: 'challenge', label: 'Contacting Exit Alarm' },
@@ -24,7 +24,7 @@ const STAGES: { key: SignInStage; label: string }[] = [
 const POINTS: { icon: 'wallet-outline' | 'pulse-outline' | 'notifications-outline'; text: string }[] = [
   { icon: 'wallet-outline', text: 'Imports the tokens in your wallet' },
   { icon: 'pulse-outline', text: 'Watches developer wallets and liquidity, around the clock' },
-  { icon: 'notifications-outline', text: 'Pushes an alert within seconds, even when your phone is locked' },
+  { icon: 'notifications-outline', text: 'Sends an alert within seconds, even when your phone is locked' },
 ]
 
 function isCancel(error: unknown) {
@@ -124,7 +124,7 @@ export function SessionFeatureSignIn() {
               </Notice>
             ) : (
               <Notice title="Couldn’t sign in" tone="danger">
-                {formatError(error)}
+                {friendlyError(error, 'Sign-in didn’t finish. Try again.')}
               </Notice>
             )}
           </Animated.View>

@@ -106,10 +106,10 @@ export function SettingsFeatureEntry() {
           <Divider />
           <ListRow
             accessibilityRole="link"
-            detail="Exit swaps are quoted and routed by Jupiter"
+            detail="Jupiter prices and routes every exit"
             icon="swap-horizontal-outline"
             onPress={() => void Linking.openURL('https://jup.ag')}
-            title="Swaps by Jupiter"
+            title="Exits routed by Jupiter"
           />
         </Card>
       </Enter>

@@ -27,7 +27,7 @@ export function SettingsFeatureCluster() {
     <Screen topInset={false}>
       {cluster.id !== 'solana:mainnet' ? (
         <Notice title="Selling needs Mainnet">
-          Exit swaps are real mainnet transactions. Switch back to Mainnet before you sell.
+          Exits are real sales on Mainnet. Switch back to Mainnet before you sell.
         </Notice>
       ) : null}
 

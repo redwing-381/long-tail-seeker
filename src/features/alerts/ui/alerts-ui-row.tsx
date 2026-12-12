@@ -4,6 +4,7 @@ import { View } from 'react-native'
 
 import type { Alert } from '@/features/api/data-access/api-types'
 import { alertHeadline, fmtDateTime, timeAgo } from '@/features/shell/util/format'
+import { useNow } from '@/features/shell/util/use-now'
 import { RULE } from '@/features/token/ui/token-ui-incident'
 import { PressableScale } from '@/features/ui/pressable-scale'
 import { Pill } from '@/features/ui/surface'
@@ -11,6 +12,7 @@ import { Txt } from '@/features/ui/text'
 import { radius, usePalette } from '@/features/ui/tokens'
 
 export function AlertsUiRow({ alert }: { alert: Alert }) {
+  const now = useNow()
   const router = useRouter()
   const p = usePalette()
   const critical = alert.severity === 'critical'
@@ -58,7 +60,7 @@ export function AlertsUiRow({ alert }: { alert: Alert }) {
           {alert.body}
         </Txt>
         <Txt tone="faint" variant="caption">
-          {alert.replay ? `Replayed event from ${fmtDateTime(alert.at)}` : timeAgo(alert.at)}
+          {alert.replay ? `Replayed event from ${fmtDateTime(alert.at)}` : timeAgo(alert.at, now)}
         </Txt>
       </View>
     </PressableScale>

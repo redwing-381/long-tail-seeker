@@ -4,6 +4,7 @@ import Animated from 'react-native-reanimated'
 
 import type { Incident } from '@/features/api/data-access/api-types'
 import { alertHeadline, fmtDateTime, solscanTx, timeAgo } from '@/features/shell/util/format'
+import { useNow } from '@/features/shell/util/use-now'
 import { haptic } from '@/features/ui/haptics'
 import { useFlash } from '@/features/ui/motion'
 import { PressableScale } from '@/features/ui/pressable-scale'
@@ -28,6 +29,7 @@ export function TokenUiIncident({
   incident: Incident
   last?: boolean
 }) {
+  const now = useNow()
   const p = usePalette()
   const critical = incident.severity === 'critical'
   const color = critical ? p.brand : p.warn
@@ -92,7 +94,7 @@ export function TokenUiIncident({
           <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingTop: 4 }}>
             <Txt tone="faint" variant="caption">
               {fmtDateTime(incident.at)}
-              {incident.replay ? '' : ` · ${timeAgo(incident.at)}`}
+              {incident.replay ? '' : ` · ${timeAgo(incident.at, now)}`}
             </Txt>
             <PressableScale
               accessibilityLabel="View transaction on Solscan"

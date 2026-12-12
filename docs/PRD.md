@@ -126,8 +126,11 @@ POST /v1/watch/tokens           { mint } → { token: TokenRisk }             (a
 DELETE /v1/watch/tokens/:mint   → { ok }                                    (auth)
 GET  /v1/tokens/:mint           → TokenRisk & { events: Incident[] }        (auth; live incidents plus your own replays)
 GET  /v1/alerts?cursor=         → { alerts: Alert[], next }                 (auth; newest first)
-POST /v1/exit/quote             { mint, amount, outMint } → { quote: ExitQuote, swapTx }   (auth; amount in base units; swapTx base64, unsigned)
-POST /v1/exit/execute           { signedTransaction, requestId } → { status, signature, error }   (auth)
+POST /v1/exit/quote             { mint, amount, outMint, decimals? } → { quote: ExitQuote, swapTx }   (auth; amount in base units; swapTx base64, unsigned; decimals only labels the history)
+POST /v1/exit/execute           { signedTransaction, requestId } → { status, signature, error }   (auth; 403 if the quote was for another wallet; a landed sale is saved for GET /v1/exits)
+GET  /v1/exits                   → { exits: ExitRecord[] }                   (auth; sales made through Exit Alarm, newest first; added 2026-12-12)
+GET  /v1/wallet/tokens           → { tokens: WalletToken[] }                 (auth; the signed-in wallet's tokens minus stablecoins, with a watched flag; added 2026-12-12)
+GET  /icon.png, /.well-known/assetlinks.json   (public; the MWA identity icon and Digital Asset Links; identity uri = this server, SIWS domain = its host; added 2026-12-12)
 GET  /v1/demo/scenarios         → { scenarios: { id, title, summary, mint, pool, from, to }[] }
 POST /v1/demo/replay            { scenarioId } → { runId }                  (auth)
 GET  /v1/demo/runs/:id          → { status, events, processed, incidents }  (auth)
@@ -139,6 +142,8 @@ TokenRisk { mint, symbol, name, imageUrl, priceUsd, valueUsd, devAddress?, devHo
 Alert     { id, mint, symbol, pool, rule: "DEV_SELL"|"LP_REMOVE"|"WHALE_DUMP", severity: "warn"|"critical",
             title, body, amountUsd?, pct?, txSignature, at, replay: boolean, source }
 Incident  = Alert (same shape; Alert is an Incident on a token you watch, or your own replay)
+ExitRecord = { signature, mint, symbol, name, imageUrl, inAmount, inDecimals, outMint, outAmount, inUsd, outUsd, at }   amounts raw
+WalletToken = { mint, symbol, name, imageUrl, balance, valueUsd, watched }
 ExitQuote { inputMint, outputMint, inAmount, outAmount, inUsdValue, outUsdValue, priceImpact, slippageBps,
             route: string[], router, requestId, expireAt }
 Push data { incidentId, mint, rule, replay: "true"|"false" }   on channel "exit-alerts"

@@ -1,5 +1,5 @@
 import { address, getBase64Decoder, getBase64Encoder, getTransactionDecoder, getTransactionEncoder } from '@solana/kit'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 
 import { api } from '@/features/api/data-access/api-client'
@@ -40,7 +40,8 @@ export function useMainnetTokenBalance(owner: string | undefined, mint: string) 
 
 export function useExitQuote() {
   return useMutation({
-    mutationFn: (input: { mint: string; amount: string; outMint: string }) =>
+    // decimals lets the server show the amount sold in the history.
+    mutationFn: (input: { mint: string; amount: string; outMint: string; decimals: number }) =>
       api<{ quote: ExitQuote; swapTx: string }>('POST', '/v1/exit/quote', input),
   })
 }
@@ -49,7 +50,13 @@ export function useExitQuote() {
 // approves it there. Only the signed transaction goes back to the backend to submit.
 export function useExitSwap() {
   const { signTransactions } = useMobileWallet()
+  const queryClient = useQueryClient()
   return useMutation({
+    // A landed sale changes the history, the balances and the held values.
+    onSuccess: () => {
+      for (const key of ['exits', 'watch', 'wallet-tokens', 'mainnet-balance'])
+        void queryClient.invalidateQueries({ queryKey: [key] })
+    },
     mutationFn: async ({ requestId, swapTx }: { requestId: string; swapTx: string }) => {
       const transaction = getTransactionDecoder().decode(getBase64Encoder().encode(swapTx))
       const signed = await signTransactions(transaction)

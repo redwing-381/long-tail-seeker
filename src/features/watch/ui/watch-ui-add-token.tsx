@@ -9,9 +9,10 @@ import { Button } from '@/features/ui/button'
 import { haptic } from '@/features/ui/haptics'
 import { useShake } from '@/features/ui/motion'
 import { PressableScale } from '@/features/ui/pressable-scale'
-import { Card } from '@/features/ui/surface'
+import { Card, Divider } from '@/features/ui/surface'
 import { Txt } from '@/features/ui/text'
 import { radius, usePalette } from '@/features/ui/tokens'
+import { WatchUiWalletPicker } from '@/features/watch/ui/watch-ui-wallet-picker'
 import { friendlyError } from '@/features/wallet/util/format-error'
 
 const ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
@@ -55,9 +56,14 @@ export function WatchUiAddToken({ onAdded }: { onAdded?: () => void }) {
         <View style={{ gap: 2 }}>
           <Txt variant="headline">Watch a token</Txt>
           <Txt tone="muted" variant="caption">
-            Paste the token’s address. We’ll check it has a trading pool.
+            Tap a token you hold, or paste any token’s address. We’ll check it has a trading pool.
           </Txt>
         </View>
+        <WatchUiWalletPicker onAdded={onAdded} />
+        <Divider />
+        <Txt tone="muted" variant="overline">
+          Or paste an address
+        </Txt>
         <View
           style={{
             alignItems: 'center',

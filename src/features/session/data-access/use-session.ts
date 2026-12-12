@@ -3,12 +3,11 @@ import { getBase58Encoder, getBase64Decoder, getBase64Encoder } from '@solana/ki
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 
-import { api } from '@/features/api/data-access/api-client'
+import { api, HOSTED_API_URL } from '@/features/api/data-access/api-client'
 import type { Session, TokenRisk } from '@/features/api/data-access/api-types'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { $session, setSession } from '@/features/session/data-access/session-store'
 import { afterWalletReturn } from '@/features/wallet/util/after-wallet-return'
-import { APP_URI } from '@/features/wallet/util/app-uri'
 
 const SIGN_IN_VALID_MS = 5 * 60 * 1000
 
@@ -82,7 +81,7 @@ export function useSignIn() {
         issuedAt: issuedAt.toISOString(),
         nonce: challenge.nonce,
         statement: challenge.message,
-        uri: APP_URI,
+        uri: HOSTED_API_URL,
         version: '1',
       })
       onStage('verify')

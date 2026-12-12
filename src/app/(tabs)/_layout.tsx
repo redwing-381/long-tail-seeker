@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { haptic } from '@/features/ui/haptics'
 import { font, usePalette } from '@/features/ui/tokens'
 
-type IconName = 'eye' | 'notifications' | 'settings'
+type IconName = 'eye' | 'notifications' | 'time' | 'settings'
 
 function TabIcon({ color, focused, name }: { color: ColorValue; focused: boolean; name: IconName }) {
   return <Ionicons color={color as string} name={focused ? name : `${name}-outline`} size={23} />
@@ -44,6 +44,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="(watch)" options={{ tabBarIcon: icon('eye'), title: 'Watch' }} />
       <Tabs.Screen name="alerts" options={{ tabBarIcon: icon('notifications'), title: 'Alerts' }} />
+      <Tabs.Screen name="history" options={{ tabBarIcon: icon('time'), title: 'History' }} />
       <Tabs.Screen name="settings" options={{ tabBarIcon: icon('settings'), title: 'Settings' }} />
     </Tabs>
   )

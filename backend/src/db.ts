@@ -79,6 +79,17 @@ create table if not exists exits (
   at integer not null
 );
 create index if not exists exits_address_at on exits(address, at);
+-- Quotes handed to a wallet, so /execute can check the order and record the sale even if
+-- the server restarted in between. Pruned after an hour.
+create table if not exists exit_orders (
+  request_id text primary key,
+  address text not null,
+  mint text not null,
+  out_mint text not null,
+  in_decimals integer,
+  quote_json text not null,
+  at integer not null
+);
 `
 
 export type DB = DatabaseSync

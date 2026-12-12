@@ -30,7 +30,8 @@ export function WatchFeatureEntry() {
 }
 
 // The status card: is the alarm armed, how much is under watch, and the latest alert.
-function StatusCard({ count, total, held }: { count: number; held: number; total: number }) {
+// While the list loads, both figures show a dash rather than a false "0" or "nothing held".
+function StatusCard({ count, total, held }: { count: number | null; held: number; total: number }) {
   const p = usePalette()
   const router = useRouter()
   const push = usePush()
@@ -50,7 +51,7 @@ function StatusCard({ count, total, held }: { count: number; held: number; total
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <View style={{ flex: 1, gap: 2 }}>
           <Txt numeric variant="figure">
-            {count}
+            {count ?? '—'}
           </Txt>
           <Txt tone="muted" variant="caption">
             {count === 1 ? 'token watched' : 'tokens watched'}
@@ -61,7 +62,7 @@ function StatusCard({ count, total, held }: { count: number; held: number; total
             {held ? fmtUsd(total) : '—'}
           </Txt>
           <Txt tone="muted" variant="caption">
-            {held ? 'held in this wallet' : 'nothing held yet'}
+            {held || count === null ? 'held in this wallet' : 'nothing held yet'}
           </Txt>
         </View>
       </View>
@@ -125,7 +126,7 @@ function WatchList({ address }: { address: string }) {
       title="Watch"
     >
       <Enter index={1}>
-        <StatusCard count={tokens.length} held={held.length} total={total} />
+        <StatusCard count={watch.isSuccess ? tokens.length : null} held={held.length} total={total} />
       </Enter>
       <PushNotice />
 

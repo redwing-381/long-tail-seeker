@@ -79,6 +79,19 @@ export type ExitRecord = {
 }
 
 // A token the signed-in wallet holds, for picking one to watch.
+// A token to watch, found without an address: popular meme coins or a search (PRD §8).
+export type TokenPick = {
+  mint: string
+  symbol: string
+  name: string
+  imageUrl: string | null
+  priceUsd: number | null
+  marketCapUsd: number | null
+  liquidityUsd: number | null
+  listed: boolean
+  watched: boolean
+}
+
 export type WalletToken = {
   mint: string
   symbol: string

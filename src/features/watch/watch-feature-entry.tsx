@@ -104,7 +104,7 @@ function PushNotice() {
     <Notice title={push.status === 'denied' ? 'Notifications are off' : 'Notifications aren’t set up'}>
       {push.status === 'denied'
         ? 'Alerts will only show inside the app. Turn on notifications for Exit Alarm in Android settings.'
-        : 'Alerts will only show inside the app for now. Restart the app to try again.'}
+        : 'Alerts show inside the app for now. Exit Alarm keeps trying, so this usually clears on its own.'}
     </Notice>
   )
 }

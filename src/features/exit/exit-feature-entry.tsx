@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
-import { Linking, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { AppState, Linking, View } from 'react-native'
 import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated'
 
 import { ApiError } from '@/features/api/data-access/api-client'
+import type { ExitQuote } from '@/features/api/data-access/api-types'
 import {
   OUT_DECIMALS,
   OUT_MINTS,
@@ -33,6 +34,21 @@ import { formatError, friendlyError } from '@/features/wallet/util/format-error'
 
 const PORTIONS = [25, 50, 100] as const
 const HIGH_IMPACT_PCT = 5
+// Jupiter's transaction is valid for about a minute (its blockhash expires), and the
+// wallet takes a few seconds to open. So the quote on screen is refreshed every 20 s,
+// and one older than 25 s is never sent: it's refreshed and the user slides again.
+const REFRESH_MS = 20_000
+const MAX_SEND_AGE_MS = 25_000
+
+type Offer = { quote: ExitQuote; swapTx: string; at: number }
+
+// Jupiter's /execute error when the transaction's blockhash ran out (code -1005).
+function resultErrorText(error: string | null) {
+  if (!error) return 'Get a new quote and try again.'
+  if (/expired/i.test(error))
+    return 'The quote ran out before the sale reached the network. Get a new quote and approve it within about 30 seconds.'
+  return error
+}
 
 function quoteErrorText(error: unknown) {
   if (error instanceof ApiError) {
@@ -79,35 +95,86 @@ export function ExitFeatureEntry({ mint }: { mint: string }) {
   const swap = useExitSwap()
   const [out, setOut] = useState<OutSymbol>('USDC')
   const [portion, setPortion] = useState<(typeof PORTIONS)[number]>(100)
+  // The quote on screen. Kept apart from the mutation so a background refresh doesn't
+  // blank the card while the new price loads.
+  const [offer, setOffer] = useState<Offer | null>(null)
+  const [silentFetch, setSilentFetch] = useState(false)
+  const [priceUpdated, setPriceUpdated] = useState(false)
 
   const symbol = token.data?.symbol ?? 'token'
   const raw = balance.data ? BigInt(balance.data.raw) : 0n
   const decimals = balance.data?.decimals ?? 0
   const amount = (raw * BigInt(portion)) / 100n
   const walletMismatch = !!wallet.account && !!session && wallet.account.address.toString() !== session.address
-  const q = quote.data?.quote
+  const q = offer?.quote
   const impact = q?.priceImpact === null || q?.priceImpact === undefined ? null : Math.abs(q.priceImpact)
   const highImpact = (impact ?? 0) >= HIGH_IMPACT_PCT
   const result = swap.data
   const succeeded = result?.status?.toLowerCase() === 'success'
 
   function resetQuote() {
+    setOffer(null)
+    setPriceUpdated(false)
     quote.reset()
     swap.reset()
   }
 
-  function getQuote() {
-    swap.reset()
+  function fetchQuote(silent: boolean) {
+    setSilentFetch(silent)
     quote.mutate(
       { amount: amount.toString(), mint, outMint: OUT_MINTS[out] },
-      { onError: () => haptic.error(), onSuccess: () => haptic.tick() },
+      {
+        onError: () => (silent ? undefined : haptic.error()),
+        onSuccess: (d) => {
+          setOffer({ ...d, at: Date.now() })
+          if (!silent) haptic.tick()
+        },
+      },
     )
   }
 
+  function getQuote() {
+    swap.reset()
+    setPriceUpdated(false)
+    fetchQuote(false)
+  }
+
+  // Keep the quote fresh while it's on screen: never while the wallet is open or after a
+  // sale was sent. Also refresh on returning to the app if the quote went stale meanwhile.
+  const canRefresh = !!offer && !swap.isPending && !result && !quote.isPending
+  const fetchRef = useRef(fetchQuote)
+  useEffect(() => {
+    fetchRef.current = fetchQuote
+  })
+  useEffect(() => {
+    if (!canRefresh || !offer) return
+    const timer = setTimeout(
+      () => {
+        if (AppState.currentState === 'active') fetchRef.current(true)
+      },
+      Math.max(0, REFRESH_MS - (Date.now() - offer.at)),
+    )
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && Date.now() - offer.at > REFRESH_MS) fetchRef.current(true)
+    })
+    return () => {
+      clearTimeout(timer)
+      sub.remove()
+    }
+  }, [canRefresh, offer])
+
   function send() {
-    if (!q || !quote.data) return
+    if (!offer) return
+    // Too old to land: fetch a new price and let the user check it before sliding again.
+    if (Date.now() - offer.at > MAX_SEND_AGE_MS) {
+      swap.reset()
+      setPriceUpdated(true)
+      fetchQuote(false)
+      return
+    }
+    setPriceUpdated(false)
     swap.mutate(
-      { requestId: q.requestId, swapTx: quote.data.swapTx },
+      { requestId: offer.quote.requestId, swapTx: offer.swapTx },
       {
         onError: (e) => (isCancel(e) ? haptic.warning() : haptic.error()),
         onSuccess: (r) => (r.status?.toLowerCase() === 'success' ? haptic.success() : haptic.error()),
@@ -247,14 +314,18 @@ export function ExitFeatureEntry({ mint }: { mint: string }) {
           />
         </Enter>
       ) : null}
-      {quote.error ? (
+      {quote.error && !(silentFetch && offer) ? (
         <Notice title="Can’t get a price right now" tone="danger">
           {quoteErrorText(quote.error)}
         </Notice>
       ) : null}
 
       {q && balance.data ? (
-        <Animated.View entering={FadeInDown.springify().damping(18)} exiting={FadeOut.duration(120)} key={q.requestId}>
+        <Animated.View
+          entering={FadeInDown.springify().damping(18)}
+          exiting={FadeOut.duration(120)}
+          key={`${portion}-${out}`}
+        >
           <Card>
             <Txt tone="muted" variant="overline">
               You receive about
@@ -289,8 +360,7 @@ export function ExitFeatureEntry({ mint }: { mint: string }) {
               value={q.route.length ? q.route.join(' → ') : '—'}
             />
             <Txt tone="faint" variant="caption">
-              Quote by Jupiter{q.router ? ` via ${q.router}` : ''}. It expires quickly; refresh it if your wallet says
-              it’s too old.
+              Quote by Jupiter{q.router ? ` via ${q.router}` : ''}. It updates every 20 seconds until you slide.
             </Txt>
           </Card>
         </Animated.View>
@@ -303,9 +373,14 @@ export function ExitFeatureEntry({ mint }: { mint: string }) {
               Selling this much moves the price a lot. Consider a smaller amount.
             </Notice>
           ) : null}
+          {priceUpdated && !quote.isPending ? (
+            <Notice icon="refresh" title="Price updated" tone="info">
+              The last quote was too old to send. Check the new price, then slide again.
+            </Notice>
+          ) : null}
           {swap.error ? (
             isCancel(swap.error) ? (
-              <Notice title="Cancelled in your wallet" tone="info">
+              <Notice title="Not signed in your wallet" tone="info">
                 Nothing was sent. Slide again when you’re ready.
               </Notice>
             ) : (
@@ -316,13 +391,13 @@ export function ExitFeatureEntry({ mint }: { mint: string }) {
           ) : null}
           {result && !succeeded ? (
             <Notice title="The sale didn’t go through" tone="danger">
-              {result.error ?? 'Get a new quote and try again.'}
+              {resultErrorText(result.error)}
             </Notice>
           ) : null}
           <SlideToConfirm
             busy={swap.isPending}
             busyLabel="Approve in your wallet…"
-            disabled={walletMismatch || !!result}
+            disabled={walletMismatch || !!result || quote.isPending}
             label={`Slide to sell ${symbol}`}
             onConfirm={send}
           />

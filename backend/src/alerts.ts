@@ -12,7 +12,7 @@ export type Dispatch = (
   opts?: { runId?: string; owner?: string },
 ) => Promise<{ stored: boolean; pushed: number }>
 
-// Adds a per-wallet line to the push (what the holding is worth and would sell for).
+// Puts a per-wallet line first in the push (what the holding is worth and would sell for).
 // The stored incident keeps the plain body: the estimate is only true at push time.
 export type Estimator = (address: string, mint: string) => Promise<string | null>
 
@@ -31,7 +31,9 @@ export function createDispatcher(
           const devices = deviceTokensFor(db, [address])
           if (devices.length === 0) return []
           const line = await estimate(address, inc.mint).catch(() => null)
-          return devices.map((token) => ({ token, body: line ? `${inc.body} ${line}` : inc.body }))
+          // Most useful first: a folded notification shows only the start of the body.
+          const body = [line, inc.body, 'Tap to see it and exit.'].filter(Boolean).join(' ')
+          return devices.map((token) => ({ token, body }))
         }),
       )
     ).flat()

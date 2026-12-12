@@ -28,11 +28,13 @@ const deps = (h: Holding[], quote: number | Error) => ({
 describe('sellEstimateLine', () => {
   it('says what the holding is worth and what selling gets', async () => {
     const line = await sellEstimateLine('Me', 'MintA', deps([holding()], 11.9))
-    assert.equal(line, 'You hold $12.40 · selling now gets about $11.90 in USDC.')
+    assert.equal(line, 'Your $12.40 sells for about $11.90 now.')
   })
   it('says so when selling gets almost nothing', async () => {
     const line = await sellEstimateLine('Me', 'MintA', deps([holding()], 0.001))
-    assert.equal(line, 'You hold $12.40 · selling now gets almost nothing.')
+    assert.equal(line, 'Your $12.40 sells for almost nothing now.')
+    const tiny = await sellEstimateLine('Me', 'MintA', deps([holding({ valueUsd: 0.001 })], 0.5))
+    assert.equal(tiny, 'Selling now gets about $0.50.')
   })
   it('has no line when the wallet does not hold the token', async () => {
     assert.equal(await sellEstimateLine('Me', 'MintA', deps([holding({ mint: 'Other' })], 5)), null)
@@ -78,12 +80,15 @@ describe('dispatcher with estimates', () => {
         return 'id'
       },
       { info() {}, warn() {} } as unknown as Console,
-      async (address) => (address === 'Holder' ? 'You hold $12.40 · selling now gets about $11.90 in USDC.' : null),
+      async (address) => (address === 'Holder' ? 'Your $12.40 sells for about $11.90 now.' : null),
     )
     const r = await dispatch(inc)
     assert.equal(r.pushed, 2)
-    assert.equal(sent['dev-h'], 'The developer wallet sold. You hold $12.40 · selling now gets about $11.90 in USDC.')
-    assert.equal(sent['dev-w'], 'The developer wallet sold.')
+    assert.equal(
+      sent['dev-h'],
+      'Your $12.40 sells for about $11.90 now. The developer wallet sold. Tap to see it and exit.',
+    )
+    assert.equal(sent['dev-w'], 'The developer wallet sold. Tap to see it and exit.')
     assert.equal(store.incidentsForMint(db, 'MintA', 'Holder')[0].body, 'The developer wallet sold.')
   })
 })

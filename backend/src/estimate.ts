@@ -1,4 +1,4 @@
-// Makes an alert actionable: "You hold $12.40 · selling now gets about $11.90 in USDC."
+// Makes an alert actionable: "Your $12.40 sells for about $11.90 now."
 // Both numbers are real (CoinGecko wallet balance, Jupiter quote). If the wallet doesn't
 // hold the token, or either call fails or is slow, there is no line (PRD rule 4).
 import { walletHoldings, type Holding } from './cg-data.ts'
@@ -21,8 +21,10 @@ export async function sellEstimateLine(
     const held = (await deps.holdings(address)).find((h) => h.mint === mint)
     if (!held?.balanceRaw || held.balanceRaw === '0') return null
     const out = await deps.quoteUsd({ mint, amount: held.balanceRaw, outMint: OUT_MINTS.USDC })
-    const gets = out < 0.01 ? 'selling now gets almost nothing' : `selling now gets about ${usd(out)} in USDC`
-    return held.valueUsd !== null ? `You hold ${usd(held.valueUsd)} · ${gets}.` : `${cap(gets)}.`
+    const gets = out < 0.01 ? 'almost nothing' : `about ${usd(out)}`
+    return held.valueUsd !== null && held.valueUsd >= 0.01
+      ? `Your ${usd(held.valueUsd)} sells for ${gets} now.`
+      : `Selling now gets ${gets}.`
   }
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<null>((resolve) => {
@@ -40,5 +42,3 @@ export function usd(x: number): string {
   if (x < 1000) return `$${x.toFixed(2)}`
   return `$${Math.round(x).toLocaleString('en-US')}`
 }
-
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)

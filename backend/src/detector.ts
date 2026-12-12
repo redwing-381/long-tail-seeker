@@ -59,13 +59,13 @@ function detectTrade(s: TokenState, t: TradeEvent, opts: DetectOpts): Incident[]
     else if ((pct !== undefined && pct >= r.warnPct) || t.usd >= r.warnUsd) severity = 'warn'
     if (before !== null) s.devBalance = Math.max(0, before - t.baseAmount)
     if (severity) {
-      const what = pct !== undefined ? `sold ${fmtPct(pct)} of its holdings` : `sold ${fmtUsd(t.usd)}`
+      const what = pct !== undefined ? fmtPct(pct) : fmtUsd(t.usd)
       out.push(
         makeIncident(s, t, opts, {
           rule: 'DEV_SELL',
           severity,
-          title: `${s.symbol}: developer wallet ${what}`,
-          body: `The developer wallet ${short(t.from)} sold ${fmtUsd(t.usd)} of ${s.symbol}. Tap to see the transaction and exit.`,
+          title: `${s.symbol}: developer sold ${what}`,
+          body: `The developer sold ${fmtUsd(t.usd)}.`,
           amountUsd: t.usd,
           pct,
         }),
@@ -93,8 +93,8 @@ function detectTrade(s: TokenState, t: TradeEvent, opts: DetectOpts): Incident[]
         makeIncident(s, t, opts, {
           rule: 'WHALE_DUMP',
           severity: pct >= 90 ? 'critical' : 'warn',
-          title: `${s.symbol}: top-${holder.rank} holder dumped ${fmtPct(pct)} of their bag`,
-          body: `Holder ${short(t.from)} sold ${fmtUsd(soldUsd)} of ${s.symbol} in ${minutes} min. Tap to see the transaction and exit.`,
+          title: `${s.symbol}: top-${holder.rank} holder dumped ${fmtPct(pct)}`,
+          body: `A top-${holder.rank} holder sold ${fmtUsd(soldUsd)} in ${minutes} min.`,
           amountUsd: soldUsd,
           pct,
         }),
@@ -120,14 +120,15 @@ function detectLiquidity(s: TokenState, l: LiquidityEvent, opts: DetectOpts): In
   else if (l.usd >= 10_000) severity = 'warn' // reserve unknown: only large absolute pulls
   if (!severity) return []
   const byDev = s.devAddress !== null && l.from === s.devAddress
-  const who = byDev ? 'the developer wallet' : `wallet ${short(l.from)}`
-  const headline = pct !== undefined ? `${fmtPct(pct)} of liquidity pulled` : `${fmtUsd(l.usd)} of liquidity pulled`
+  const amount = pct !== undefined ? fmtPct(pct) : fmtUsd(l.usd)
   return [
     makeIncident(s, l, opts, {
       rule: 'LP_REMOVE',
       severity,
-      title: `${s.symbol}: ${headline}${byDev ? ' by the developer' : ''}`,
-      body: `${fmtUsd(l.usd)} was removed from the ${s.symbol} pool by ${who}. Tap to see the transaction and exit.`,
+      title: byDev
+        ? `${s.symbol}: developer pulled ${amount} of liquidity`
+        : `${s.symbol}: ${amount} of liquidity pulled`,
+      body: `${byDev ? 'The developer' : `Wallet ${short(l.from)}`} pulled ${fmtUsd(l.usd)} from the pool.`,
       amountUsd: l.usd,
       pct,
     }),

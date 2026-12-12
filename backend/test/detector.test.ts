@@ -48,7 +48,7 @@ describe('R1 DEV_SELL', () => {
     assert.equal(inc.rule, 'DEV_SELL')
     assert.equal(inc.severity, 'critical')
     assert.equal(inc.pct, 62)
-    assert.match(inc.title, /developer wallet sold 62% of its holdings/)
+    assert.match(inc.title, /developer sold 62%$/)
   })
   it('warns at 10% of holdings', () => {
     const [inc] = detect(state(), sell(DEV, 100_000, 800))
@@ -60,7 +60,7 @@ describe('R1 DEV_SELL', () => {
     const [inc] = detect(s, sell(DEV, 10, 6_000))
     assert.equal(inc.severity, 'warn')
     assert.equal(inc.pct, undefined)
-    assert.match(inc.title, /sold \$6\.0k/)
+    assert.match(inc.title, /developer sold \$6\.0k$/)
   })
   it('ignores small developer sells and buys', () => {
     assert.deepEqual(detect(state(), sell(DEV, 50_000, 300)), [])
@@ -99,7 +99,7 @@ describe('R2 LP_REMOVE', () => {
     assert.equal(inc.rule, 'LP_REMOVE')
     assert.equal(inc.severity, 'critical')
     assert.equal(inc.pct, 85)
-    assert.match(inc.title, /85% of liquidity pulled by the developer/)
+    assert.match(inc.title, /developer pulled 85% of liquidity$/)
   })
   it('warns at a quarter of the reserve and ignores small pulls', () => {
     assert.equal(detect(state(), remove(30_000))[0].severity, 'warn')

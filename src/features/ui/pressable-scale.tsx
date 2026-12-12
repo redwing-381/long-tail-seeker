@@ -31,6 +31,8 @@ export function PressableScale({
   return (
     <Pressable
       {...rest}
+      // Screen readers say "disabled" too, not just the dimmed look.
+      accessibilityState={{ ...rest.accessibilityState, disabled: !!disabled }}
       disabled={disabled}
       onPress={(e) => {
         if (feedback !== 'none') haptic[feedback]()

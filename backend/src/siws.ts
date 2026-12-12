@@ -48,7 +48,7 @@ export function checkSiws(opts: {
   address: string
   signedMessage: Uint8Array
   signature: Uint8Array
-  expectedDomain: string
+  expectedDomain: string | readonly string[]
   now: Date
 }): SiwsCheck {
   let fields: SiwsFields
@@ -58,7 +58,8 @@ export function checkSiws(opts: {
     return { ok: false, reason: 'Signed message is not a Sign-In with Solana message' }
   }
   if (fields.address !== opts.address) return { ok: false, reason: 'Address does not match the signed message' }
-  if (fields.domain !== opts.expectedDomain) return { ok: false, reason: 'Wrong sign-in domain' }
+  const domains = typeof opts.expectedDomain === 'string' ? [opts.expectedDomain] : opts.expectedDomain
+  if (!domains.includes(fields.domain)) return { ok: false, reason: 'Wrong sign-in domain' }
   if (!fields.nonce) return { ok: false, reason: 'Missing nonce' }
   const t = opts.now.getTime()
   if (fields.expirationTime && Date.parse(fields.expirationTime) < t)

@@ -8,7 +8,7 @@ import { config } from './config.ts'
 import type { DB } from './db.ts'
 import { ExitError, exitExecute, exitQuote } from './exit.ts'
 import { popularTokens, searchTokens } from './discover.ts'
-import { APP_ICON_PNG, assetLinks } from './identity.ts'
+import { APP_ICON_PNG, HOME_PAGE_HTML, assetLinks } from './identity.ts'
 import { HttpError, Router, obj, rateLimiter, readJson, send, str, type Ctx } from './http.ts'
 import { getRun, listScenarios, startReplay } from './replay.ts'
 import { checkSiws } from './siws.ts'
@@ -51,11 +51,18 @@ export function buildRouter(deps: AppDeps): Router {
   r.add('GET', '/health', () => ({ ok: true, watcher: deps.status?.() ?? null }))
 
   // ---- auth ----
-  r.add('POST', '/v1/auth/siws/challenge', () => ({
-    nonce: store.issueNonce(db),
-    message: SIWS_STATEMENT,
-    domain: config.siwsDomain,
-  }))
+  // The app may name the domain to sign in for (its identity site); otherwise it's the host the
+  // request came in on. Either way it must be one of ours, or the default is used.
+  r.add('POST', '/v1/auth/siws/challenge', (ctx) => {
+    const asked = ctx.body && typeof ctx.body === 'object' ? (ctx.body as { domain?: unknown }).domain : undefined
+    return {
+      nonce: store.issueNonce(db),
+      message: SIWS_STATEMENT,
+      domain: signInDomain(
+        typeof asked === 'string' ? asked : (ctx.req.headers['x-forwarded-host'] ?? ctx.req.headers.host),
+      ),
+    }
+  })
 
   r.add('POST', '/v1/auth/siws/verify', (ctx) => {
     const b = obj(ctx.body)
@@ -65,7 +72,7 @@ export function buildRouter(deps: AppDeps): Router {
       address,
       signedMessage: b64(str(b, 'signedMessage', 8192), 'signedMessage'),
       signature: b64(str(b, 'signature', 256), 'signature'),
-      expectedDomain: config.siwsDomain,
+      expectedDomain: config.siwsDomains,
       now: new Date(),
     })
     if (!check.ok) {
@@ -276,6 +283,12 @@ export function buildRouter(deps: AppDeps): Router {
   return r
 }
 
+// The sign-in domain for a request: the host it came in on, when that host is one of ours.
+export function signInDomain(host: string | string[] | undefined): string {
+  const h = (Array.isArray(host) ? host[0] : host)?.split(',')[0]?.trim().toLowerCase().replace(/:\d+$/, '')
+  return h && config.siwsDomains.includes(h) ? h : config.siwsDomains[0]
+}
+
 export function createApp(deps: AppDeps) {
   const router = buildRouter(deps)
   const allow = rateLimiter(config.rateLimitPerMinute)
@@ -288,6 +301,15 @@ export function createApp(deps: AppDeps) {
       return void res.end(APP_ICON_PNG)
     }
     if (req.method === 'GET' && url.pathname === '/.well-known/assetlinks.json') return send(res, 200, assetLinks())
+    if (req.method === 'GET' && url.pathname === '/') {
+      res.writeHead(200, {
+        'cache-control': 'public, max-age=300',
+        'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
+        'content-type': 'text/html; charset=utf-8',
+        'x-content-type-options': 'nosniff',
+      })
+      return void res.end(HOME_PAGE_HTML)
+    }
     try {
       const m = router.match(req.method ?? 'GET', url.pathname)
       if (!m) throw new HttpError(404, 'Not found')

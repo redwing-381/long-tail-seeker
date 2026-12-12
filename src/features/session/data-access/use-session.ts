@@ -3,7 +3,7 @@ import { getBase58Encoder, getBase64Decoder, getBase64Encoder } from '@solana/ki
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 
-import { api, HOSTED_API_URL } from '@/features/api/data-access/api-client'
+import { api, IDENTITY_DOMAIN, IDENTITY_URL } from '@/features/api/data-access/api-client'
 import type { Session, TokenRisk } from '@/features/api/data-access/api-types'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { $session, setSession } from '@/features/session/data-access/session-store'
@@ -71,7 +71,8 @@ export function useSignIn() {
   return useMutation({
     mutationFn: async (onStage: (stage: SignInStage) => void): Promise<SignInResult> => {
       onStage('challenge')
-      const challenge = await api<Challenge>('POST', '/v1/auth/siws/challenge', {})
+      // Sign in for the identity's domain, so the wallet sees one origin (the server checks it's ours).
+      const challenge = await api<Challenge>('POST', '/v1/auth/siws/challenge', { domain: IDENTITY_DOMAIN })
       const issuedAt = new Date()
       onStage('wallet')
       const result = await signIn({
@@ -81,7 +82,7 @@ export function useSignIn() {
         issuedAt: issuedAt.toISOString(),
         nonce: challenge.nonce,
         statement: challenge.message,
-        uri: HOSTED_API_URL,
+        uri: IDENTITY_URL,
         version: '1',
       })
       onStage('verify')

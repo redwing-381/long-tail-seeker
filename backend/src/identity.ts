@@ -25,3 +25,7 @@ export function assetLinks() {
 }
 
 export const APP_ICON_PNG = readFileSync(new URL('../public/icon.png', import.meta.url))
+
+// The home page: what this server is, and that it never asks for a wallet. Wallets and scam
+// scanners look at the identity domain; an empty API host asking for signatures reads as a drainer.
+export const HOME_PAGE_HTML = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')

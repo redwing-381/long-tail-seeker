@@ -7,6 +7,7 @@ import { OUT_DECIMALS, OUT_MINTS, type OutSymbol } from '@/features/exit/data-ac
 import { useExits } from '@/features/history/data-access/use-history'
 import { useSession } from '@/features/session/data-access/use-session'
 import { fmtTokenAmount, fmtUsd, solscanTx, timeAgo } from '@/features/shell/util/format'
+import { useNow } from '@/features/shell/util/use-now'
 import { Skeleton } from '@/features/ui/motion'
 import { PressableScale } from '@/features/ui/pressable-scale'
 import { EmptyState, Screen } from '@/features/ui/screen'
@@ -22,12 +23,13 @@ function shortMint(mint: string) {
 }
 
 function SaleRow({ sale }: { sale: ExitRecord }) {
+  const now = useNow()
   const p = usePalette()
   const symbol = sale.symbol || shortMint(sale.mint)
   const out = OUT_SYMBOL[sale.outMint]
   const sold = sale.inDecimals === null ? null : fmtTokenAmount(sale.inAmount, sale.inDecimals, 2)
   const got = out ? `${fmtTokenAmount(sale.outAmount, OUT_DECIMALS[out])} ${out}` : fmtUsd(sale.outUsd)
-  const when = timeAgo(new Date(sale.at).toISOString())
+  const when = timeAgo(new Date(sale.at).toISOString(), now)
 
   return (
     <PressableScale

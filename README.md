@@ -65,7 +65,7 @@ Attribution ("Data provided by CoinGecko" / "On-chain data provided by GeckoTerm
 - **Template:** scaffolded with `npx solana-mobile create` from the official `expo-kit-wallet` template (Expo, `@solana/kit`, `@wallet-ui/react-native-kit`).
 - **Mobile Wallet Adapter for sign-in:** one `authorize` with a Sign-In with Solana payload. The backend verifies the signature and only watches wallets proven this way.
 - **Mobile Wallet Adapter for selling:** the backend builds the swap with Jupiter, the app shows the quote, then `signTransactions` hands it to the wallet. The wallet shows the transaction, you approve it, and the signed transaction goes back to the backend to submit. Selling uses your own wallet's keys; the app never holds any.
-- **A wallet-recognisable identity:** the MWA identity is our https server with the app's icon, the sign-in domain matches it, and the server publishes Digital Asset Links (`/.well-known/assetlinks.json`) tying that domain to the Android app.
+- **A wallet-recognisable identity:** the MWA identity is [redwing-381.github.io](https://redwing-381.github.io), on the same GitHub account as this repo. It serves the app's icon, a home page, and Digital Asset Links (`/.well-known/assetlinks.json`) tying that domain to the Android app; Google's Digital Asset Links checker confirms the link. The Sign-In with Solana domain matches it.
 - **Tested with a real wallet:** Solflare on a physical Android phone (Xiaomi, HyperOS), including real mainnet sales of BONK for USDC. Android's background network limits on that phone are handled: after the wallet returns, the app waits until it's in front before calling the server.
 
 ## What's real and what's replay

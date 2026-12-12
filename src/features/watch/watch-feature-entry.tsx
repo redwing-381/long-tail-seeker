@@ -11,6 +11,7 @@ import { SessionFeatureSignIn } from '@/features/session/session-feature-sign-in
 import { SessionUiAccountLine } from '@/features/session/ui/session-ui-account-card'
 import { ShellUiAttribution, ShellUiOurLabel } from '@/features/shell/ui/shell-ui-attribution'
 import { alertHeadline, fmtUsd, timeAgo } from '@/features/shell/util/format'
+import { useNow } from '@/features/shell/util/use-now'
 import { IconButton } from '@/features/ui/button'
 import { haptic } from '@/features/ui/haptics'
 import { Enter, listLayout, PulseDot, Skeleton } from '@/features/ui/motion'
@@ -32,6 +33,7 @@ export function WatchFeatureEntry() {
 // The status card: is the alarm armed, how much is under watch, and the latest alert.
 // While the list loads, both figures show a dash rather than a false "0" or "nothing held".
 function StatusCard({ count, total, held }: { count: number | null; held: number; total: number }) {
+  const now = useNow()
   const p = usePalette()
   const router = useRouter()
   const push = usePush()
@@ -87,7 +89,7 @@ function StatusCard({ count, total, held }: { count: number | null; held: number
               {alertHeadline(latest.title)}
             </Txt>
             <Txt tone="muted" variant="caption">
-              {`Latest alert · ${latest.replay ? 'Replay · ' : ''}${timeAgo(latest.at)}`}
+              {`Latest alert · ${latest.replay ? 'Replay · ' : ''}${timeAgo(latest.at, now)}`}
             </Txt>
           </View>
           <Ionicons color={p.faint} name="chevron-forward" size={16} />

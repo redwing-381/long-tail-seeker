@@ -132,7 +132,8 @@ GET  /v1/exits                   → { exits: ExitRecord[] }                   (
 GET  /v1/wallet/tokens           → { tokens: WalletToken[] }                 (auth; the signed-in wallet's tokens minus stablecoins, with a watched flag; added 2026-12-12)
 GET  /v1/discover/popular        → { tokens: TokenPick[] }                   (auth; top 20 Solana meme coins by market cap, CoinGecko /coins/markets + /coins/list; added 2026-12-13)
 GET  /v1/discover/search?q=      → { tokens: TokenPick[] }                   (auth; 2–64 chars; GeckoTerminal /onchain/search/pools, tokens listed on CoinGecko first, max 10; added 2026-12-13)
-GET  /icon.png, /.well-known/assetlinks.json   (public; the MWA identity icon and Digital Asset Links; identity uri = this server, SIWS domain = its host; added 2026-12-12)
+GET  /, /icon.png, /.well-known/assetlinks.json   (public; home page, icon and Digital Asset Links; added 2026-12-12)
+     Since 1.0.4 the MWA identity uri is https://redwing-381.github.io (repo redwing-381/redwing-381.github.io serves the same three files). The app asks POST /v1/auth/siws/challenge for { domain } = that host; the server signs in only for hosts in SIWS_DOMAINS (default: the Railway host, redwing-381.github.io).
 GET  /v1/demo/scenarios         → { scenarios: { id, title, summary, mint, pool, from, to }[] }
 POST /v1/demo/replay            { scenarioId } → { runId }                  (auth)
 GET  /v1/demo/runs/:id          → { status, events, processed, incidents }  (auth)

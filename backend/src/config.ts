@@ -17,7 +17,11 @@ export const config = {
   // Hosts the app's MWA identity URI may use; a sign-in must name one of them. The first is the
   // default. Each challenge names the host the request came in on, so an app on an older domain
   // keeps signing in while a newer one moves (set SIWS_DOMAINS, comma-separated, on the host).
-  siwsDomains: (process.env.SIWS_DOMAINS ?? process.env.SIWS_DOMAIN ?? 'long-tail-seeker-production.up.railway.app')
+  siwsDomains: (
+    process.env.SIWS_DOMAINS ??
+    process.env.SIWS_DOMAIN ??
+    'long-tail-seeker-production.up.railway.app,redwing-381.github.io'
+  )
     .split(',')
     .map((d) => d.trim().toLowerCase())
     .filter(Boolean),

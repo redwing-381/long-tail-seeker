@@ -51,11 +51,18 @@ export function buildRouter(deps: AppDeps): Router {
   r.add('GET', '/health', () => ({ ok: true, watcher: deps.status?.() ?? null }))
 
   // ---- auth ----
-  r.add('POST', '/v1/auth/siws/challenge', (ctx) => ({
-    nonce: store.issueNonce(db),
-    message: SIWS_STATEMENT,
-    domain: signInDomain(ctx.req.headers['x-forwarded-host'] ?? ctx.req.headers.host),
-  }))
+  // The app may name the domain to sign in for (its identity site); otherwise it's the host the
+  // request came in on. Either way it must be one of ours, or the default is used.
+  r.add('POST', '/v1/auth/siws/challenge', (ctx) => {
+    const asked = ctx.body && typeof ctx.body === 'object' ? (ctx.body as { domain?: unknown }).domain : undefined
+    return {
+      nonce: store.issueNonce(db),
+      message: SIWS_STATEMENT,
+      domain: signInDomain(
+        typeof asked === 'string' ? asked : (ctx.req.headers['x-forwarded-host'] ?? ctx.req.headers.host),
+      ),
+    }
+  })
 
   r.add('POST', '/v1/auth/siws/verify', (ctx) => {
     const b = obj(ctx.body)

@@ -64,6 +64,11 @@ describe('sign-in on more than one domain', () => {
     assert.deepEqual(await signInVia(NEW), { domain: NEW, status: 200 })
   })
 
+  it('signs in for the domain the app names, and ignores one that is not ours', async () => {
+    assert.equal((await post('/v1/auth/siws/challenge', { domain: NEW }, OLD)).json.domain, NEW)
+    assert.equal((await post('/v1/auth/siws/challenge', { domain: 'evil.example' }, OLD)).json.domain, OLD)
+  })
+
   it('refuses a sign-in message for a domain that is not ours', async () => {
     assert.equal((await signInVia(NEW, 'evil.example')).status, 401)
   })

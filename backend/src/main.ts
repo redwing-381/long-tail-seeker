@@ -1,4 +1,5 @@
 // Entry point: opens the database, starts the watcher and the HTTP API.
+import { warmDiscover } from './discover.ts'
 import { createDispatcher } from './alerts.ts'
 import { config } from './config.ts'
 import { openDb } from './db.ts'
@@ -27,7 +28,10 @@ const server = createApp({
   status: () => watcher?.status() ?? { disabled: true },
 })
 
-server.listen(config.port, () => console.log(`Exit Alarm backend on :${config.port} (db ${config.dbPath})`))
+server.listen(config.port, () => {
+  console.log(`Exit Alarm backend on :${config.port} (db ${config.dbPath})`)
+  warmDiscover()
+})
 
 const shutdown = () => {
   watcher?.stop()

@@ -7,6 +7,7 @@ import { CoinGeckoError } from './coingecko.ts'
 import { config } from './config.ts'
 import type { DB } from './db.ts'
 import { ExitError, exitExecute, exitQuote } from './exit.ts'
+import { popularTokens, searchTokens } from './discover.ts'
 import { APP_ICON_PNG, assetLinks } from './identity.ts'
 import { HttpError, Router, obj, rateLimiter, readJson, send, str, type Ctx } from './http.ts'
 import { getRun, listScenarios, startReplay } from './replay.ts'
@@ -110,6 +111,20 @@ export function buildRouter(deps: AppDeps): Router {
   r.add('GET', '/v1/wallet/tokens', async (ctx) => ({ tokens: await walletTokens(db, ctx.address!) }), {
     auth: true,
   })
+  // Tokens to watch without an address: popular meme coins, and search by name or symbol.
+  r.add('GET', '/v1/discover/popular', async (ctx) => ({ tokens: await popularTokens(db, ctx.address!) }), {
+    auth: true,
+  })
+  r.add(
+    'GET',
+    '/v1/discover/search',
+    async (ctx) => {
+      const q = (ctx.url.searchParams.get('q') ?? '').trim()
+      if (q.length < 2 || q.length > 64) throw new HttpError(400, 'Type 2 to 64 characters to search')
+      return { tokens: await searchTokens(db, ctx.address!, q) }
+    },
+    { auth: true },
+  )
   r.add(
     'POST',
     '/v1/watch/tokens',

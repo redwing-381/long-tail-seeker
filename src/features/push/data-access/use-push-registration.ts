@@ -3,7 +3,7 @@ import * as Notifications from 'expo-notifications'
 import { AndroidImportance } from 'expo-notifications'
 import { atom } from 'nanostores'
 import { useEffect, useRef } from 'react'
-import { Platform } from 'react-native'
+import { AppState, Platform } from 'react-native'
 
 import { api } from '@/features/api/data-access/api-client'
 import { $session } from '@/features/session/data-access/session-store'
@@ -29,6 +29,25 @@ export type PushRegistration =
 export const $push = atom<PushRegistration>({ status: 'pending' })
 
 let started = false
+// Firebase's SERVICE_NOT_AVAILABLE is temporary (Play services couldn't reach FCM yet), so
+// retry on our own instead of asking for a restart: after 5 s, 20 s and 60 s, and each time
+// the app comes back to the front.
+const RETRY_MS = [5_000, 20_000, 60_000]
+let attempt = 0
+let retryTimer: ReturnType<typeof setTimeout> | null = null
+
+function scheduleRetry() {
+  if (retryTimer || attempt >= RETRY_MS.length) return
+  retryTimer = setTimeout(() => {
+    retryTimer = null
+    attempt++
+    void registerForPush()
+  }, RETRY_MS[attempt])
+}
+
+AppState.addEventListener('change', (state) => {
+  if (state === 'active' && $push.get().status === 'error') void registerForPush()
+})
 
 // Asks for notification permission once and stores the native FCM device token.
 async function registerForPush() {
@@ -48,12 +67,14 @@ async function registerForPush() {
     }
     const { data } = await Notifications.getDevicePushTokenAsync()
     if (__DEV__) console.log('[push] fcm token', data)
+    attempt = 0
     $push.set({ status: 'ready', token: String(data) })
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)
-    if (__DEV__) console.warn('[push] registration failed', message)
+    console.warn('[push] registration failed', message)
     started = false
     $push.set({ status: 'error', message })
+    scheduleRetry()
   }
 }
 

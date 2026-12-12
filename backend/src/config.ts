@@ -14,7 +14,8 @@ export const config = {
     (process.env.RAILWAY_VOLUME_MOUNT_PATH
       ? `${process.env.RAILWAY_VOLUME_MOUNT_PATH}/exit-alarm.db`
       : './data/exit-alarm.db'),
-  siwsDomain: process.env.SIWS_DOMAIN ?? 'long-tail-seeker',
+  // The host of the app's MWA identity URI, so the wallet sees the sign-in come from the same origin.
+  siwsDomain: process.env.SIWS_DOMAIN ?? 'long-tail-seeker-production.up.railway.app',
   sessionDays: num('SESSION_DAYS', 30),
   nonceTtlSeconds: 300,
   // Per-session request budget for authenticated routes (protects the CoinGecko quota).

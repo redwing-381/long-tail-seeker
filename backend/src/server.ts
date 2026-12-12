@@ -6,12 +6,13 @@ import { isSolanaAddress } from './base58.ts'
 import { CoinGeckoError } from './coingecko.ts'
 import { config } from './config.ts'
 import type { DB } from './db.ts'
-import { ExitError, exitExecute, exitQuote } from './exit.ts'
+import { ExitError, exitExecute, exitQuote, pendingOrder, rememberOrder } from './exit.ts'
+import { APP_ICON_PNG, assetLinks } from './identity.ts'
 import { HttpError, Router, obj, rateLimiter, readJson, send, str, type Ctx } from './http.ts'
 import { getRun, listScenarios, startReplay } from './replay.ts'
 import { checkSiws } from './siws.ts'
 import * as store from './store.ts'
-import { addToken, forWallet, importWallet, removeToken, riskForMint, watchList } from './tokens.ts'
+import { addToken, forWallet, importWallet, removeToken, riskForMint, walletTokens, watchList } from './tokens.ts'
 
 export const SIWS_STATEMENT = 'Sign in to Exit Alarm to get alerts for the tokens in this wallet.'
 
@@ -97,6 +98,9 @@ export function buildRouter(deps: AppDeps): Router {
     { auth: true },
   )
   r.add('GET', '/v1/watch', async (ctx) => ({ tokens: await watchList(db, ctx.address!) }), { auth: true })
+  r.add('GET', '/v1/wallet/tokens', async (ctx) => ({ tokens: await walletTokens(db, ctx.address!) }), {
+    auth: true,
+  })
   r.add(
     'POST',
     '/v1/watch/tokens',
@@ -150,7 +154,13 @@ export function buildRouter(deps: AppDeps): Router {
       if (!/^\d+$/.test(amount) || amount === '0')
         throw new HttpError(400, '"amount" must be a positive integer in base units')
       const outMint = mintParam(str(b, 'outMint', 64))
-      return await exitQuote({ mint: mintParam(str(b, 'mint', 64)), amount, outMint, taker: ctx.address! })
+      const mint = mintParam(str(b, 'mint', 64))
+      // Optional: the token's decimals, so the history can show the amount sold.
+      const decimals =
+        Number.isInteger(b.decimals) && Number(b.decimals) >= 0 && Number(b.decimals) <= 18 ? Number(b.decimals) : null
+      const res = await exitQuote({ mint, amount, outMint, taker: ctx.address! })
+      rememberOrder({ address: ctx.address!, mint, outMint, inDecimals: decimals, quote: res.quote, at: Date.now() })
+      return res
     },
     { auth: true },
   )
@@ -159,13 +169,34 @@ export function buildRouter(deps: AppDeps): Router {
     '/v1/exit/execute',
     async (ctx) => {
       const b = obj(ctx.body)
-      return await exitExecute({
-        signedTransaction: str(b, 'signedTransaction', 4096),
-        requestId: str(b, 'requestId', 256),
-      })
+      const requestId = str(b, 'requestId', 256)
+      const order = pendingOrder(requestId)
+      if (order && order.address !== ctx.address) throw new HttpError(403, 'This quote belongs to another wallet')
+      const result = await exitExecute({ signedTransaction: str(b, 'signedTransaction', 4096), requestId })
+      if (order && result.signature && result.status.toLowerCase() === 'success') {
+        const token = store.loadTokenRisk(db, order.mint)?.risk
+        const raw = (v: unknown, fallback: string) => (typeof v === 'string' && /^\d+$/.test(v) ? v : fallback)
+        store.insertExit(db, ctx.address!, {
+          signature: result.signature,
+          mint: order.mint,
+          symbol: token?.symbol ?? '',
+          name: token?.name ?? '',
+          imageUrl: token?.imageUrl ?? null,
+          inAmount: raw(result.inputAmountResult, order.quote.inAmount),
+          inDecimals: order.inDecimals,
+          outMint: order.outMint,
+          outAmount: raw(result.outputAmountResult, order.quote.outAmount),
+          inUsd: order.quote.inUsdValue,
+          outUsd: order.quote.outUsdValue,
+          at: Date.now(),
+        })
+      }
+      return result
     },
     { auth: true },
   )
+
+  r.add('GET', '/v1/exits', (ctx) => ({ exits: store.exitsFor(db, ctx.address!) }), { auth: true })
 
   // ---- demo replay ----
   r.add('GET', '/v1/demo/scenarios', () => ({ scenarios: listScenarios() }))
@@ -203,6 +234,12 @@ export function createApp(deps: AppDeps) {
 
   return createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost')
+    // Public files wallets fetch to show and verify the app (see identity.ts).
+    if (req.method === 'GET' && url.pathname === '/icon.png') {
+      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' })
+      return void res.end(APP_ICON_PNG)
+    }
+    if (req.method === 'GET' && url.pathname === '/.well-known/assetlinks.json') return send(res, 200, assetLinks())
     try {
       const m = router.match(req.method ?? 'GET', url.pathname)
       if (!m) throw new HttpError(404, 'Not found')

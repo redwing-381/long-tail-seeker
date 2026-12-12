@@ -62,6 +62,33 @@ export type ExitQuote = {
 
 export type ExitExecuteResult = { status: string; signature: string | null; error: string | null }
 
+// A sale made through Exit Alarm that landed. Amounts are raw (smallest units).
+export type ExitRecord = {
+  signature: string
+  mint: string
+  symbol: string
+  name: string
+  imageUrl: string | null
+  inAmount: string
+  inDecimals: number | null
+  outMint: string
+  outAmount: string
+  inUsd: number | null
+  outUsd: number | null
+  at: number
+}
+
+// A token the signed-in wallet holds, for picking one to watch.
+export type WalletToken = {
+  mint: string
+  symbol: string
+  name: string
+  imageUrl: string | null
+  balance: number | null
+  valueUsd: number | null
+  watched: boolean
+}
+
 export type Scenario = {
   id: string
   title: string

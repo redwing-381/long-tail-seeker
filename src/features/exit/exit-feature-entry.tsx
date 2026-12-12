@@ -122,7 +122,7 @@ export function ExitFeatureEntry({ mint }: { mint: string }) {
   function fetchQuote(silent: boolean) {
     setSilentFetch(silent)
     quote.mutate(
-      { amount: amount.toString(), mint, outMint: OUT_MINTS[out] },
+      { amount: amount.toString(), decimals, mint, outMint: OUT_MINTS[out] },
       {
         onError: () => (silent ? undefined : haptic.error()),
         onSuccess: (d) => {

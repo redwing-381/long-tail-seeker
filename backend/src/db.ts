@@ -62,6 +62,23 @@ create table if not exists incidents (
 );
 create index if not exists incidents_mint_at on incidents(mint, at);
 create index if not exists incidents_owner on incidents(owner);
+-- Sales made through Exit Alarm that landed (PRD §8 GET /v1/exits). Per wallet.
+create table if not exists exits (
+  signature text primary key,
+  address text not null,
+  mint text not null,
+  symbol text not null,
+  name text not null,
+  image_url text,
+  in_amount text not null,
+  in_decimals integer,
+  out_mint text not null,
+  out_amount text not null,
+  in_usd real,
+  out_usd real,
+  at integer not null
+);
+create index if not exists exits_address_at on exits(address, at);
 `
 
 export type DB = DatabaseSync

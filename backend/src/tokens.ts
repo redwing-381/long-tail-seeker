@@ -53,6 +53,33 @@ export async function importWallet(db: DB, address: string): Promise<{ tokens: T
   return { tokens: await watchList(db, address), skipped: holdings.length - tokens.length }
 }
 
+// The tokens the signed-in wallet holds, for the app's "pick from your wallet" list.
+// Stablecoins are left out (nothing to watch). Logos come from token cards already cached.
+export type WalletToken = {
+  mint: string
+  symbol: string
+  name: string
+  imageUrl: string | null
+  balance: number | null
+  valueUsd: number | null
+  watched: boolean
+}
+
+export async function walletTokens(db: DB, address: string): Promise<WalletToken[]> {
+  const watched = new Set(watchedMints(db, address))
+  return (await walletHoldings(address, 50))
+    .filter((h) => !STABLES.has(h.mint))
+    .map((h) => ({
+      mint: h.mint,
+      symbol: h.symbol,
+      name: h.name,
+      imageUrl: loadTokenRisk(db, h.mint)?.risk.imageUrl ?? null,
+      balance: h.balance,
+      valueUsd: h.valueUsd,
+      watched: watched.has(h.mint),
+    }))
+}
+
 export async function addToken(db: DB, address: string, mint: string): Promise<TokenRisk> {
   const risk = await riskForMint(db, mint)
   const mints = watchedMints(db, address)

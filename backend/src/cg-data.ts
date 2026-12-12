@@ -32,6 +32,11 @@ export type Holding = {
   valueUsd: number | null
 }
 
+// Drop a wallet's cached balances, e.g. right after it sold something.
+export function forgetWalletBalances(address: string): void {
+  cache.delete(`bal:${address}`)
+}
+
 export async function walletHoldings(address: string, limit = 50): Promise<Holding[]> {
   type R = { data: { attributes: { balances: Record<string, unknown>[] } } }
   const res = await cached(`bal:${address}`, 60_000, () =>

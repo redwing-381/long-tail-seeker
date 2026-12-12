@@ -1,6 +1,7 @@
 // Data access over SQLite. Every function takes the db so tests can use :memory:.
 import { randomBytes } from 'node:crypto'
 import type { DB } from './db.ts'
+import type { ExitQuote } from './exit.ts'
 import type { ExitRecord, Incident, TokenRisk } from './types.ts'
 
 const now = () => Date.now()
@@ -272,4 +273,39 @@ export function exitsFor(db: DB, address: string, limit = 100): ExitRecord[] {
     outUsd: (r.out_usd as number | null) ?? null,
     at: Number(r.at),
   }))
+}
+
+// A quote handed to a wallet (see the exit_orders table).
+export type ExitOrder = {
+  address: string
+  mint: string
+  outMint: string
+  inDecimals: number | null
+  quote: ExitQuote
+  at: number
+}
+
+const ORDER_TTL_MS = 60 * 60_000
+
+export function saveExitOrder(db: DB, o: ExitOrder): void {
+  db.prepare('delete from exit_orders where at < ?').run(now() - ORDER_TTL_MS)
+  db.prepare(
+    `insert or replace into exit_orders (request_id, address, mint, out_mint, in_decimals, quote_json, at)
+     values (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(o.quote.requestId, o.address, o.mint, o.outMint, o.inDecimals, JSON.stringify(o.quote), o.at)
+}
+
+export function loadExitOrder(db: DB, requestId: string): ExitOrder | null {
+  const r = db
+    .prepare('select * from exit_orders where request_id = ? and at >= ?')
+    .get(requestId, now() - ORDER_TTL_MS) as Record<string, unknown> | undefined
+  if (!r) return null
+  return {
+    address: String(r.address),
+    mint: String(r.mint),
+    outMint: String(r.out_mint),
+    inDecimals: (r.in_decimals as number | null) ?? null,
+    quote: JSON.parse(String(r.quote_json)) as ExitQuote,
+    at: Number(r.at),
+  }
 }

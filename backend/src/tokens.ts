@@ -1,5 +1,5 @@
 // Token risk cards and wallet import, cached in SQLite.
-import { tokenData, tokenInfo, walletHoldings, type Holding } from './cg-data.ts'
+import { forgetWalletBalances, tokenData, tokenInfo, walletHoldings, type Holding } from './cg-data.ts'
 import type { DB } from './db.ts'
 import { buildTokenRisk } from './risk.ts'
 import { holdingValue, loadTokenRisk, saveTokenRisk, setHoldings, setWatches, watchedMints } from './store.ts'
@@ -51,6 +51,19 @@ export async function importWallet(db: DB, address: string): Promise<{ tokens: T
   const manual = watchedMints(db, address).filter((m) => !holdings.some((h) => h.mint === m))
   setWatches(db, address, [...manual, ...tokens.map((t) => t.mint)])
   return { tokens: await watchList(db, address), skipped: holdings.length - tokens.length }
+}
+
+// Re-read the wallet's balances after a sale, so held values on the watch list are current.
+// Watches don't change; a token sold in full drops out of the holdings and shows "Not held".
+export async function refreshHoldings(db: DB, address: string): Promise<void> {
+  forgetWalletBalances(address)
+  const watched = new Set(watchedMints(db, address))
+  const holdings = await walletHoldings(address, 50)
+  setHoldings(
+    db,
+    address,
+    holdings.filter((h) => watched.has(h.mint)),
+  )
 }
 
 // The tokens the signed-in wallet holds, for the app's "pick from your wallet" list.

@@ -6,13 +6,22 @@ import { isSolanaAddress } from './base58.ts'
 import { CoinGeckoError } from './coingecko.ts'
 import { config } from './config.ts'
 import type { DB } from './db.ts'
-import { ExitError, exitExecute, exitQuote, pendingOrder, rememberOrder } from './exit.ts'
+import { ExitError, exitExecute, exitQuote } from './exit.ts'
 import { APP_ICON_PNG, assetLinks } from './identity.ts'
 import { HttpError, Router, obj, rateLimiter, readJson, send, str, type Ctx } from './http.ts'
 import { getRun, listScenarios, startReplay } from './replay.ts'
 import { checkSiws } from './siws.ts'
 import * as store from './store.ts'
-import { addToken, forWallet, importWallet, removeToken, riskForMint, walletTokens, watchList } from './tokens.ts'
+import {
+  addToken,
+  forWallet,
+  importWallet,
+  refreshHoldings,
+  removeToken,
+  riskForMint,
+  walletTokens,
+  watchList,
+} from './tokens.ts'
 
 export const SIWS_STATEMENT = 'Sign in to Exit Alarm to get alerts for the tokens in this wallet.'
 
@@ -159,7 +168,14 @@ export function buildRouter(deps: AppDeps): Router {
       const decimals =
         Number.isInteger(b.decimals) && Number(b.decimals) >= 0 && Number(b.decimals) <= 18 ? Number(b.decimals) : null
       const res = await exitQuote({ mint, amount, outMint, taker: ctx.address! })
-      rememberOrder({ address: ctx.address!, mint, outMint, inDecimals: decimals, quote: res.quote, at: Date.now() })
+      store.saveExitOrder(db, {
+        address: ctx.address!,
+        mint,
+        outMint,
+        inDecimals: decimals,
+        quote: res.quote,
+        at: Date.now(),
+      })
       return res
     },
     { auth: true },
@@ -170,26 +186,43 @@ export function buildRouter(deps: AppDeps): Router {
     async (ctx) => {
       const b = obj(ctx.body)
       const requestId = str(b, 'requestId', 256)
-      const order = pendingOrder(requestId)
+      const order = store.loadExitOrder(db, requestId)
       if (order && order.address !== ctx.address) throw new HttpError(403, 'This quote belongs to another wallet')
       const result = await exitExecute({ signedTransaction: str(b, 'signedTransaction', 4096), requestId })
-      if (order && result.signature && result.status.toLowerCase() === 'success') {
-        const token = store.loadTokenRisk(db, order.mint)?.risk
-        const raw = (v: unknown, fallback: string) => (typeof v === 'string' && /^\d+$/.test(v) ? v : fallback)
-        store.insertExit(db, ctx.address!, {
-          signature: result.signature,
-          mint: order.mint,
-          symbol: token?.symbol ?? '',
-          name: token?.name ?? '',
-          imageUrl: token?.imageUrl ?? null,
-          inAmount: raw(result.inputAmountResult, order.quote.inAmount),
-          inDecimals: order.inDecimals,
-          outMint: order.outMint,
-          outAmount: raw(result.outputAmountResult, order.quote.outAmount),
-          inUsd: order.quote.inUsdValue,
-          outUsd: order.quote.outUsdValue,
-          at: Date.now(),
-        })
+      const landed = !!result.signature && result.status.toLowerCase() === 'success'
+      console.info(
+        `[exit] execute status=${result.status} code=${result.code ?? '-'} order=${order ? 'found' : 'missing'} sig=${result.signature?.slice(0, 8) ?? '-'}`,
+      )
+      if (landed && order) {
+        // History is a convenience: a failure here must never turn a landed sale into an error.
+        try {
+          const token = store.loadTokenRisk(db, order.mint)?.risk
+          const raw = (v: unknown, fallback: string) => (typeof v === 'string' && /^\d+$/.test(v) ? v : fallback)
+          store.insertExit(db, ctx.address!, {
+            signature: result.signature!,
+            mint: order.mint,
+            symbol: token?.symbol ?? '',
+            name: token?.name ?? '',
+            imageUrl: token?.imageUrl ?? null,
+            inAmount: raw(result.inputAmountResult, order.quote.inAmount),
+            inDecimals: order.inDecimals,
+            outMint: order.outMint,
+            outAmount: raw(result.outputAmountResult, order.quote.outAmount),
+            inUsd: order.quote.inUsdValue ?? null,
+            outUsd: order.quote.outUsdValue ?? null,
+            at: Date.now(),
+          })
+        } catch (e) {
+          console.error('[exit] could not save the sale to history', e)
+        }
+      }
+      if (landed) {
+        // Balances take a moment to show up in CoinGecko's index; refresh a little later.
+        const address = ctx.address!
+        setTimeout(
+          () => void refreshHoldings(db, address).catch((e) => console.warn('[exit] holdings refresh failed', e)),
+          8000,
+        ).unref()
       }
       return result
     },

@@ -41,31 +41,6 @@ export class ExitError extends Error {
   }
 }
 
-// Orders quoted for a wallet, kept briefly so /execute can check the order is that
-// wallet's and record the sale for its history. Jupiter's transactions expire in about a
-// minute, so 10 minutes is plenty; a restart only loses the history entry, not the sale.
-export type PendingOrder = {
-  address: string
-  mint: string
-  outMint: string
-  inDecimals: number | null
-  quote: ExitQuote
-  at: number
-}
-const ORDER_TTL_MS = 10 * 60_000
-const orders = new Map<string, PendingOrder>()
-
-export function rememberOrder(order: PendingOrder): void {
-  const cutoff = Date.now() - ORDER_TTL_MS
-  for (const [id, o] of orders) if (o.at < cutoff) orders.delete(id)
-  orders.set(order.quote.requestId, order)
-}
-
-export function pendingOrder(requestId: string): PendingOrder | null {
-  const o = orders.get(requestId)
-  return o && o.at >= Date.now() - ORDER_TTL_MS ? o : null
-}
-
 // amount is in the token's smallest unit (raw), as a string.
 export async function exitQuote(opts: {
   mint: string
@@ -134,6 +109,7 @@ export async function exitExecute(opts: { signedTransaction: string; requestId: 
     status: String(body.status ?? 'Unknown'),
     signature: typeof body.signature === 'string' ? body.signature : null,
     error: typeof body.error === 'string' ? body.error : null,
+    code: num(body.code),
     inputAmountResult: body.inputAmountResult ?? null,
     outputAmountResult: body.outputAmountResult ?? null,
   }

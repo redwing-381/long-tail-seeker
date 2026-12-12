@@ -1,8 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AppIdentity } from '@wallet-ui/react-native-kit'
 import { MobileWalletProvider } from '@wallet-ui/react-native-kit'
 import { HeroUINativeProvider } from 'heroui-native/provider'
-import { View } from 'react-native'
+import { AppState, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import type { PropsWithChildren, ReactNode } from 'react'
 
@@ -13,6 +13,13 @@ import { usePalette } from '@/features/ui/tokens'
 
 const identity: AppIdentity = { name: 'Exit Alarm', uri: 'long-tail-seeker://long-tail-seeker' }
 const queryClient = new QueryClient()
+
+// React Query only knows browser focus. Tell it when the app comes to the front, so the
+// watch list and alerts refresh at once, and polling stops while the app is in the background.
+focusManager.setEventListener((setFocused) => {
+  const sub = AppState.addEventListener('change', (state) => setFocused(state === 'active'))
+  return () => sub.remove()
+})
 const clusterConfig = createClusterProps()
 
 export function AppProviders({ children }: { children: ReactNode }) {

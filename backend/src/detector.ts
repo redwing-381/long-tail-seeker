@@ -64,7 +64,7 @@ function detectTrade(s: TokenState, t: TradeEvent, opts: DetectOpts): Incident[]
         makeIncident(s, t, opts, {
           rule: 'DEV_SELL',
           severity,
-          title: `${s.symbol}: developer sold ${what}`,
+          title: `${s.symbol}: dev sold ${what}`,
           body: `The developer sold ${fmtUsd(t.usd)}.`,
           amountUsd: t.usd,
           pct,
@@ -125,9 +125,8 @@ function detectLiquidity(s: TokenState, l: LiquidityEvent, opts: DetectOpts): In
     makeIncident(s, l, opts, {
       rule: 'LP_REMOVE',
       severity,
-      title: byDev
-        ? `${s.symbol}: developer pulled ${amount} of liquidity`
-        : `${s.symbol}: ${amount} of liquidity pulled`,
+      // The number comes first: a folded notification shows only ~30 characters.
+      title: `${s.symbol}: ${amount} liquidity pulled${byDev ? ' by dev' : ''}`,
       body: `${byDev ? 'The developer' : `Wallet ${short(l.from)}`} pulled ${fmtUsd(l.usd)} from the pool.`,
       amountUsd: l.usd,
       pct,

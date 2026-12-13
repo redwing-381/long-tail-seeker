@@ -1,11 +1,4 @@
-import {
-  address,
-  getBase58Decoder,
-  getBase64Decoder,
-  getBase64Encoder,
-  getTransactionDecoder,
-  getTransactionEncoder,
-} from '@solana/kit'
+import { address, getBase64Decoder, getBase64Encoder, getTransactionDecoder, getTransactionEncoder } from '@solana/kit'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 
@@ -54,12 +47,9 @@ export function useExitQuote() {
 }
 
 // Rule 2: the user has seen the quote; the wallet shows the transaction and the user
-// approves it there. When only the user's wallet signs, the wallet also sends it, as most apps
-// do, and the backend just confirms the signature on-chain: wallets distrust apps that ask
-// for a signature and broadcast elsewhere. A sale that needs another signer (a Jupiter RFQ or
-// gasless order) is signed in the wallet and submitted through Jupiter, as before.
+// approves it there. Only the signed transaction goes back to the backend to submit.
 export function useExitSwap() {
-  const { signAndSendTransaction, signTransactions } = useMobileWallet()
+  const { signTransactions } = useMobileWallet()
   const queryClient = useQueryClient()
   return useMutation({
     // A landed sale changes the history, the balances and the held values.
@@ -69,12 +59,6 @@ export function useExitSwap() {
     },
     mutationFn: async ({ requestId, swapTx }: { requestId: string; swapTx: string }) => {
       const transaction = getTransactionDecoder().decode(getBase64Encoder().encode(swapTx))
-      if (Object.keys(transaction.signatures).length === 1) {
-        const signature = getBase58Decoder().decode(await signAndSendTransaction(transaction, 0n))
-        return await afterWalletReturn(() =>
-          api<ExitExecuteResult>('POST', '/v1/exit/confirm', { requestId, signature }),
-        )
-      }
       const signed = await signTransactions(transaction)
       const signedTransaction = getBase64Decoder().decode(getTransactionEncoder().encode(signed))
       // Same signed transaction on a retry, so it can't be sent twice as two swaps.

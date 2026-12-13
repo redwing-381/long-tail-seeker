@@ -39,6 +39,7 @@ Read the relevant PRD section before touching a module.
   - `JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home`
   - `ANDROID_HOME=$HOME/Library/Android/sdk`
   - add `platform-tools` to `PATH`
+- **Release signing (since 1.0.5):** release APKs are signed with Exit Alarm's own key, `~/.android-keys/exit-alarm-release.jks` (alias `exit-alarm`, SHA-256 `27:4C:5F:55:…:54:59`), never the public React Native debug key. Its path and password are in `~/.gradle/gradle.properties` (`EXIT_ALARM_STORE_FILE`, `EXIT_ALARM_STORE_PASSWORD`, `EXIT_ALARM_KEY_ALIAS`), which only the user edits; never read or print the password. `android/` is git-ignored, so after `expo prebuild` re-add the `release` signing config to `android/app/build.gradle`. The asset links (`backend/src/identity.ts` and the `redwing-381.github.io` repo) list this key only.
 - **Never run a Gradle build and the emulator at the same time.** That crashed the emulator once. Run `cd android && ./gradlew --stop` after builds.
 - The emulator is `Medium_Phone_API_37.0`, with Fake Wallet installed.
 - Run loop:

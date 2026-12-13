@@ -1,18 +1,19 @@
 // What a wallet needs to recognise Exit Alarm: an https identity it can show with our
 // icon, and a Digital Asset Links file tying that domain to the Android app.
-// The MWA identity is { name: 'Exit Alarm', uri: <this server>, icon: '/icon.png' }, and the
-// SIWS domain is this server's host, so the wallet sees one consistent origin.
+// Since 1.0.4 the app's MWA identity is https://redwing-381.github.io, which serves the same
+// files; this server serves them too, for 1.0.3 and as a fallback.
 import { readFileSync } from 'node:fs'
 
 export const ANDROID_PACKAGE = 'com.redwing381.exitalarm'
 
-// SHA-256 of the certificate the APK is signed with. The hackathon build uses the Android
-// debug key; set ANDROID_CERT_SHA256 when a release key replaces it.
-const DEBUG_CERT_SHA256 =
-  'FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C'
+// SHA-256 of Exit Alarm's own release key (since 1.0.5; CN=Exit Alarm, O=redwing-381). Never
+// list the public React Native debug key (FA:C6:17:45:…): anyone can sign an app with it,
+// so it would let any app pose as Exit Alarm. ANDROID_CERT_SHA256 overrides this.
+export const RELEASE_CERT_SHA256 =
+  '27:4C:5F:55:19:2D:E0:15:D6:12:68:66:DB:79:0B:7B:E1:92:EC:FF:22:38:B2:73:32:FD:E6:91:9E:DA:54:59'
 
 export function assetLinks() {
-  const fingerprints = (process.env.ANDROID_CERT_SHA256 ?? DEBUG_CERT_SHA256)
+  const fingerprints = (process.env.ANDROID_CERT_SHA256 ?? RELEASE_CERT_SHA256)
     .split(',')
     .map((f) => f.trim().toUpperCase())
     .filter(Boolean)

@@ -6,6 +6,7 @@ import { isSolanaAddress } from './base58.ts'
 import { CoinGeckoError } from './coingecko.ts'
 import { config } from './config.ts'
 import type { DB } from './db.ts'
+import { ConfirmError, confirmSale, isSignature } from './confirm.ts'
 import { ExitError, exitExecute, exitQuote } from './exit.ts'
 import { popularTokens, searchTokens } from './discover.ts'
 import { APP_ICON_PNG, HOME_PAGE_HTML, assetLinks } from './identity.ts'
@@ -47,6 +48,44 @@ export function buildRouter(deps: AppDeps): Router {
   const { db } = deps
   const changed = () => deps.onWatchesChanged?.()
   const r = new Router()
+
+  // Record a landed sale in History, then refresh balances. History is a convenience: a failure
+  // here must never turn a landed sale into an error. Amounts come from the chain or Jupiter's
+  // result; the quote is the fallback.
+  function recordSale(
+    address: string,
+    order: ReturnType<typeof store.loadExitOrder>,
+    signature: string,
+    inAmount: string | null,
+    outAmount: string | null,
+  ) {
+    if (order) {
+      try {
+        const token = store.loadTokenRisk(db, order.mint)?.risk
+        store.insertExit(db, address, {
+          signature,
+          mint: order.mint,
+          symbol: token?.symbol ?? '',
+          name: token?.name ?? '',
+          imageUrl: token?.imageUrl ?? null,
+          inAmount: inAmount ?? order.quote.inAmount,
+          inDecimals: order.inDecimals,
+          outMint: order.outMint,
+          outAmount: outAmount ?? order.quote.outAmount,
+          inUsd: order.quote.inUsdValue ?? null,
+          outUsd: order.quote.outUsdValue ?? null,
+          at: Date.now(),
+        })
+      } catch (e) {
+        console.error('[exit] could not save the sale to history', e)
+      }
+    }
+    // Balances take a moment to show up in CoinGecko's index; refresh a little later.
+    setTimeout(
+      () => void refreshHoldings(db, address).catch((e) => console.warn('[exit] holdings refresh failed', e)),
+      8000,
+    ).unref()
+  }
 
   r.add('GET', '/health', () => ({ ok: true, watcher: deps.status?.() ?? null }))
 
@@ -215,38 +254,66 @@ export function buildRouter(deps: AppDeps): Router {
       console.info(
         `[exit] execute status=${result.status} code=${result.code ?? '-'} order=${order ? 'found' : 'missing'} sig=${result.signature?.slice(0, 8) ?? '-'}`,
       )
-      if (landed && order) {
-        // History is a convenience: a failure here must never turn a landed sale into an error.
-        try {
-          const token = store.loadTokenRisk(db, order.mint)?.risk
-          const raw = (v: unknown, fallback: string) => (typeof v === 'string' && /^\d+$/.test(v) ? v : fallback)
-          store.insertExit(db, ctx.address!, {
-            signature: result.signature!,
-            mint: order.mint,
-            symbol: token?.symbol ?? '',
-            name: token?.name ?? '',
-            imageUrl: token?.imageUrl ?? null,
-            inAmount: raw(result.inputAmountResult, order.quote.inAmount),
-            inDecimals: order.inDecimals,
-            outMint: order.outMint,
-            outAmount: raw(result.outputAmountResult, order.quote.outAmount),
-            inUsd: order.quote.inUsdValue ?? null,
-            outUsd: order.quote.outUsdValue ?? null,
-            at: Date.now(),
-          })
-        } catch (e) {
-          console.error('[exit] could not save the sale to history', e)
-        }
-      }
       if (landed) {
-        // Balances take a moment to show up in CoinGecko's index; refresh a little later.
-        const address = ctx.address!
-        setTimeout(
-          () => void refreshHoldings(db, address).catch((e) => console.warn('[exit] holdings refresh failed', e)),
-          8000,
-        ).unref()
+        const raw = (v: unknown) => (typeof v === 'string' && /^\d+$/.test(v) ? v : null)
+        recordSale(
+          ctx.address!,
+          order,
+          result.signature!,
+          raw(result.inputAmountResult),
+          raw(result.outputAmountResult),
+        )
       }
       return result
+    },
+    { auth: true },
+  )
+
+  // The wallet signed and sent the sale itself (sign_and_send_transactions); the app sends its
+  // signature. Wait for it on-chain, check it's this wallet's sale, and record the real amounts.
+  r.add(
+    'POST',
+    '/v1/exit/confirm',
+    async (ctx) => {
+      const b = obj(ctx.body)
+      const requestId = str(b, 'requestId', 256)
+      const signature = str(b, 'signature', 100)
+      if (!isSignature(signature)) throw new HttpError(400, 'Not a transaction signature')
+      const order = store.loadExitOrder(db, requestId)
+      if (!order) throw new HttpError(404, 'This quote has expired. Get a new quote.')
+      if (order.address !== ctx.address) throw new HttpError(403, 'This quote belongs to another wallet')
+      try {
+        const result = await confirmSale({ signature, owner: order.address, mint: order.mint, outMint: order.outMint })
+        console.info(`[exit] confirm status=${result.status} sig=${signature.slice(0, 8)}`)
+        if (result.status === 'Success') recordSale(order.address, order, signature, result.inAmount, result.outAmount)
+        if (result.status === 'Pending') {
+          // Not confirmed yet: look once more a minute later, so a sale that lands still shows in History.
+          setTimeout(() => {
+            void confirmSale({
+              signature,
+              owner: order.address,
+              mint: order.mint,
+              outMint: order.outMint,
+              timeoutMs: 0,
+            })
+              .then(
+                (r) => r.status === 'Success' && recordSale(order.address, order, signature, r.inAmount, r.outAmount),
+              )
+              .catch((e) => console.warn('[exit] late confirm failed', e))
+          }, 60_000).unref()
+        }
+        return {
+          status: result.status,
+          signature,
+          error:
+            result.status === 'Pending'
+              ? "Your wallet sent the sale, but it hasn't confirmed yet. Check History in a minute."
+              : result.error,
+        }
+      } catch (e) {
+        if (e instanceof ConfirmError) throw new HttpError(e.status, e.message)
+        throw e
+      }
     },
     { auth: true },
   )

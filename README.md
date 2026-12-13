@@ -6,7 +6,7 @@ Built for the Long Tail hackathon (CoinGecko × Superteam), Seeker Mobile track.
 
 **[Download the APK](https://github.com/redwing-381/long-tail-seeker/releases/latest)** (Android, arm64, such as the Solana Seeker) · Backend: `https://long-tail-seeker-production.up.railway.app`
 
-> **Use Phantom to sign in and sell.** Solflare currently blocks Exit Alarm's sales with "Scam site detected", a verdict from its own servers that gives no reason. Phantom verifies the app's identity and completes the same sale. If you installed 1.0.4 or earlier, uninstall it first: since 1.0.5 the app is signed with its own key.
+> **Use Phantom to sign in and sell.** Solflare signs in, but blocks Exit Alarm's sales with "Scam site detected", a verdict from its own servers that gives no reason. Solflare sales worked in 1.0.1 and have been blocked since the app started presenting a web identity (1.0.2), while the same kind of Jupiter swap from jup.ag passes and Solflare's browser opens our site without a warning. Phantom verifies the app's identity and completes the sale. If you installed 1.0.4 or earlier, uninstall it first: since 1.0.5 the app is signed with its own key.
 
 | Incident and risk card                              | Sell: quote first                                       | History of your sales                             |
 | --------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------- |
@@ -17,6 +17,14 @@ The alert in the notification shade. Even folded, the title keeps the key number
 ![Push alert](docs/screenshots/22-phone-alert.png)
 
 All screenshots are from a real Android phone running the release APK against the hosted backend.
+
+## Try it in two minutes
+
+1. Install the [APK](https://github.com/redwing-381/long-tail-seeker/releases/latest) and open Exit Alarm.
+2. Tap **Connect wallet and sign in** and approve the sign-in in **Phantom**. Phantom shows the app's name, icon and verified domain.
+3. Your small tokens appear on the Watch list. Tap one for its risk card, or tap **+** to watch any token by address.
+4. **Settings → Demo replay.** A real past rug replays through the live detector, and a push labelled "Replay" arrives within seconds, even with the screen locked. Tap it to open the incident.
+5. To sell, open a token you hold and tap **Exit**: check the quote, slide, and approve in Phantom. It's a real mainnet sale, so try it with a few cents.
 
 ## Why
 
@@ -68,7 +76,7 @@ Attribution ("Data provided by CoinGecko" / "On-chain data provided by GeckoTerm
 - **Mobile Wallet Adapter for sign-in:** one `authorize` with a Sign-In with Solana payload. The backend verifies the signature and only watches wallets proven this way.
 - **Mobile Wallet Adapter for selling:** the backend builds the swap with Jupiter, the app shows the quote, then `signTransactions` hands it to the wallet. The wallet shows the transaction, you approve it, and the signed transaction goes back to the backend to submit. Selling uses your own wallet's keys; the app never holds any.
 - **A wallet-recognisable identity:** the MWA identity is our server, `long-tail-seeker-production.up.railway.app`, with the app's icon and a home page. It publishes Digital Asset Links (`/.well-known/assetlinks.json`, sent as exactly `application/json`, which Solana Mobile's verifier requires) tying the domain to the Android app's own signing key; Google's Digital Asset Links checker confirms the link. The Sign-In with Solana domain matches it.
-- **Tested with real wallets:** Phantom and Solflare on a physical Android phone (Xiaomi, HyperOS), including real mainnet sales of BONK and BOME. Since 12 Dec Solflare blocks sales as a "scam site" (see above); Phantom signs in, verifies the app and sells. Android's background network limits on that phone are handled: after the wallet returns, the app waits until it's in front before calling the server.
+- **Tested with real wallets:** Phantom and Solflare on a physical Android phone (Xiaomi, HyperOS), including real mainnet sales of BONK and BOME. Since 12 Dec Solflare blocks sales as a "scam site" (see above); Phantom signs in, verifies the app and sells. Phantom adds its own guard instructions when it signs, so the server gives each order compute-unit headroom (`backend/src/compute-budget.ts`). Android's background network limits on that phone are handled: after the wallet returns, the app waits until it's in front before calling the server.
 
 ## What's real and what's replay
 
@@ -107,7 +115,7 @@ Android app (Expo)                        Backend (Node + TypeScript, Railway)  
 cd backend
 cp .env.example .env   # add your CoinGecko API key and a Firebase service account
 npm install
-npm test               # 55 tests
+npm test               # 68 tests
 npm run dev            # http://localhost:8787
 ```
 

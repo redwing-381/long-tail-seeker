@@ -57,3 +57,4 @@ backend/data/
 
 # launch video renders (brag skill output, ~380 MB of frames)
 brag-output/
+demo/

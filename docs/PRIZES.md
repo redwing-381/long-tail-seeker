@@ -50,7 +50,7 @@ Re-check the page before submitting, because listings change. Run `/prize-check`
 ### What to submit
 - [ ] Public GitHub repo (https://github.com/redwing-381/long-tail-seeker)
 - [ ] Installable APK, linked from the README (a GitHub release works)
-- [ ] Demo video, up to 3 minutes (YouTube, Loom or X), viewable by anyone with the link, showing the wallet flow
+- [x] Demo video, up to 3 minutes (YouTube, Loom or X), viewable by anyone with the link, showing the wallet flow: https://youtu.be/EwVxY6VKpDw
 - [ ] README with:
   - setup steps and `.env.example` (no real keys)
   - "How Coingecko API is used"

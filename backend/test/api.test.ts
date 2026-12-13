@@ -72,6 +72,8 @@ describe('API', () => {
     assert.equal(png.subarray(1, 4).toString(), 'PNG')
 
     const links = await fetch(base + '/.well-known/assetlinks.json')
+    // Exactly this: wallets using Solana Mobile's verifier reject "application/json; charset=utf-8".
+    assert.equal(links.headers.get('content-type'), 'application/json')
     const body = (await links.json()) as { target: { package_name: string; sha256_cert_fingerprints: string[] } }[]
     assert.equal(body[0].target.package_name, 'com.redwing381.exitalarm')
     assert.match(body[0].target.sha256_cert_fingerprints[0], /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/)

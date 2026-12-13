@@ -4,10 +4,10 @@ import { $session, setSession } from '@/features/session/data-access/session-sto
 // Mac, reached through `adb reverse tcp:8787 tcp:8787`. EXPO_PUBLIC_API_URL overrides both.
 // The URL is public; no secret lives in the app.
 export const HOSTED_API_URL = 'https://long-tail-seeker-production.up.railway.app'
-// The app's web identity, shown by wallets with our name and icon. It's our GitHub Pages
-// site, which serves the icon, a home page and the Digital Asset Links file tying it to this
-// app (repo redwing-381/redwing-381.github.io). The API stays on HOSTED_API_URL.
-export const IDENTITY_URL = 'https://redwing-381.github.io'
+// The app's web identity, shown by wallets with our name and icon: the server serves the icon,
+// a home page and the Digital Asset Links file tying it to this app. Not GitHub Pages: it sends
+// "application/json; charset=utf-8", and Phantom's verifier accepts only "application/json".
+export const IDENTITY_URL = HOSTED_API_URL
 export const IDENTITY_DOMAIN = new URL(IDENTITY_URL).host
 export const API_URL = (
   process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? 'http://localhost:8787' : HOSTED_API_URL)

@@ -300,7 +300,13 @@ export function createApp(deps: AppDeps) {
       res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' })
       return void res.end(APP_ICON_PNG)
     }
-    if (req.method === 'GET' && url.pathname === '/.well-known/assetlinks.json') return send(res, 200, assetLinks())
+    // Exactly "application/json", with no charset: Solana Mobile's asset-links verifier, used by
+    // Phantom to check the app's identity, rejects any other content type.
+    if (req.method === 'GET' && url.pathname === '/.well-known/assetlinks.json') {
+      res.writeHead(200, { 'cache-control': 'public, max-age=300', 'content-type': 'application/json' })
+      res.end(JSON.stringify(assetLinks()))
+      return
+    }
     if (req.method === 'GET' && url.pathname === '/') {
       res.writeHead(200, {
         'cache-control': 'public, max-age=300',

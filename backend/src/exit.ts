@@ -2,6 +2,8 @@
 // quote, the user signs with their wallet, and only then do we submit (PRD rule 2).
 // Works keyless at 0.5 RPS; set JUPITER_API_KEY for more.
 
+import { withComputeHeadroom } from './compute-budget.ts'
+
 const BASE = 'https://api.jup.ag/swap/v2'
 // Route only through Jupiter's own router. Outside routers (OKX's DEX router, DFlow, JupiterZ
 // RFQ) call programs wallets don't know, and Solflare blocked such sales as a "scam site";
@@ -74,7 +76,8 @@ export async function exitQuote(opts: {
     throw new ExitError('NO_ROUTE', 'No exit route for this token right now')
   const plan = Array.isArray(body.routePlan) ? (body.routePlan as { swapInfo?: { label?: string } }[]) : []
   return {
-    swapTx: body.transaction,
+    // Room for the checks wallets add when they sign; see compute-budget.ts.
+    swapTx: withComputeHeadroom(body.transaction),
     quote: {
       inputMint: String(body.inputMint ?? opts.mint),
       outputMint: String(body.outputMint ?? opts.outMint),

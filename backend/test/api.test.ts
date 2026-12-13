@@ -75,6 +75,8 @@ describe('API', () => {
     const body = (await links.json()) as { target: { package_name: string; sha256_cert_fingerprints: string[] } }[]
     assert.equal(body[0].target.package_name, 'com.redwing381.exitalarm')
     assert.match(body[0].target.sha256_cert_fingerprints[0], /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/)
+    // Never the public React Native debug key, which anyone can sign with.
+    assert.ok(!body[0].target.sha256_cert_fingerprints.some((f) => f.startsWith('FA:C6:17:45:DC:09')))
   })
 
   it('signs the challenge for the server host, so the wallet sees one origin', async () => {

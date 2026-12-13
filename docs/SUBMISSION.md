@@ -4,6 +4,8 @@ Track: **Long Tail: Seeker Mobile Apps with CoinGecko Data**
 Form: https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data (Submit Now)
 Deadline: **15 Dec 2026, 23:59 UTC** (16 Dec, 05:29 IST). Re-checked against the live page on 13 Dec 2026.
 
+**Submitted on 13 Dec 2026.**
+
 ---
 
 ## Form answers (draft)
@@ -17,7 +19,7 @@ A rug-pull alarm for your phone: Exit Alarm watches the small Solana tokens in y
 **Links**
 - Repo: https://github.com/redwing-381/long-tail-seeker
 - APK: https://github.com/redwing-381/long-tail-seeker/releases/latest
-- Demo video: _(add after upload; set to "anyone with the link")_
+- Demo video: https://youtu.be/EwVxY6VKpDw (Unlisted, 2:32; recorded on the phone with Phantom, AI voice-over by Kokoro)
 
 **Role of the CoinGecko API**
 CoinGecko data is what fires every alert. The server follows CoinGecko's on-chain trade stream (WebSocket `OnchainTrade`), which carries each trade's sender, so it can tell when the token's developer wallet or a top-10 holder sells. It polls `liquidity_events` to catch liquidity being pulled. Token info supplies the developer wallet and mint and freeze authority, `top_holders` supplies the whale list, and token and pool endpoints supply price and liquidity. Wallet balances import the user's holdings. The demo replay feeds real historical trades and liquidity events of past rugs through the same detector. Every call goes through our backend, so no key ships in the APK. CoinGecko and GeckoTerminal are credited next to every block of their data.
@@ -77,7 +79,7 @@ Record on the real phone (screen recording) with **Phantom**. Speak over it, or 
 | One project, one track | ☑ | Seeker only |
 | Public repo | ☑ | |
 | APK linked from README | ☑ | `releases/latest` → v1.0.6 |
-| Demo video ≤ 3 min, public link | ☐ | |
+| Demo video ≤ 3 min, public link | ☑ | https://youtu.be/EwVxY6VKpDw (2:32) |
 | README: setup + `.env.example`, CoinGecko section, Solana Mobile section, 2–4 screenshots | ☑ | |
 
 **Risk to state plainly:** if a judge installs the APK and uses **Solflare**, sign-in works but the sale is blocked by Solflare. The README says to use Phantom, and the replay, alerts and incident screens work with any wallet.

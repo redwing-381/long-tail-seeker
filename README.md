@@ -4,7 +4,7 @@
 
 Built for the Long Tail hackathon (CoinGecko × Superteam), Seeker Mobile track.
 
-**[Download the APK](https://github.com/redwing-381/long-tail-seeker/releases/latest)** (Android, arm64, such as the Solana Seeker) · Backend: `https://long-tail-seeker-production.up.railway.app`
+**[Watch the demo (2:32)](https://youtu.be/EwVxY6VKpDw)** · **[Download the APK](https://github.com/redwing-381/long-tail-seeker/releases/latest)** (Android, arm64, such as the Solana Seeker) · Backend: `https://long-tail-seeker-production.up.railway.app`
 
 > **Use Phantom to sign in and sell.** Solflare signs in, but blocks Exit Alarm's sales with "Scam site detected", a verdict from its own servers that gives no reason. Solflare sales worked in 1.0.1 and have been blocked since the app started presenting a web identity (1.0.2), while the same kind of Jupiter swap from jup.ag passes and Solflare's browser opens our site without a warning. Phantom verifies the app's identity and completes the sale. If you installed 1.0.4 or earlier, uninstall it first: since 1.0.5 the app is signed with its own key.
 

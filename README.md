@@ -6,6 +6,8 @@ Built for the Long Tail hackathon (CoinGecko × Superteam), Seeker Mobile track.
 
 **[Download the APK](https://github.com/redwing-381/long-tail-seeker/releases/latest)** (Android, arm64, such as the Solana Seeker) · Backend: `https://long-tail-seeker-production.up.railway.app`
 
+> **Use Phantom to sign in and sell.** Solflare currently blocks Exit Alarm's sales with "Scam site detected", a verdict from its own servers that gives no reason. Phantom verifies the app's identity and completes the same sale. If you installed 1.0.4 or earlier, uninstall it first: since 1.0.5 the app is signed with its own key.
+
 | Incident and risk card                              | Sell: quote first                                       | History of your sales                             |
 | --------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------- |
 | ![Incident](docs/screenshots/19-phone-incident.png) | ![Sell quote](docs/screenshots/20-phone-sell-quote.png) | ![History](docs/screenshots/21-phone-history.png) |
@@ -66,7 +68,7 @@ Attribution ("Data provided by CoinGecko" / "On-chain data provided by GeckoTerm
 - **Mobile Wallet Adapter for sign-in:** one `authorize` with a Sign-In with Solana payload. The backend verifies the signature and only watches wallets proven this way.
 - **Mobile Wallet Adapter for selling:** the backend builds the swap with Jupiter, the app shows the quote, then `signTransactions` hands it to the wallet. The wallet shows the transaction, you approve it, and the signed transaction goes back to the backend to submit. Selling uses your own wallet's keys; the app never holds any.
 - **A wallet-recognisable identity:** the MWA identity is our server, `long-tail-seeker-production.up.railway.app`, with the app's icon and a home page. It publishes Digital Asset Links (`/.well-known/assetlinks.json`, sent as exactly `application/json`, which Solana Mobile's verifier requires) tying the domain to the Android app's own signing key; Google's Digital Asset Links checker confirms the link. The Sign-In with Solana domain matches it.
-- **Tested with a real wallet:** Solflare on a physical Android phone (Xiaomi, HyperOS), including real mainnet sales of BONK for USDC. Android's background network limits on that phone are handled: after the wallet returns, the app waits until it's in front before calling the server.
+- **Tested with real wallets:** Phantom and Solflare on a physical Android phone (Xiaomi, HyperOS), including real mainnet sales of BONK and BOME. Since 12 Dec Solflare blocks sales as a "scam site" (see above); Phantom signs in, verifies the app and sells. Android's background network limits on that phone are handled: after the wallet returns, the app waits until it's in front before calling the server.
 
 ## What's real and what's replay
 

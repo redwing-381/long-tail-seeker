@@ -1,7 +1,8 @@
 // What a wallet needs to recognise Exit Alarm: an https identity it can show with our
 // icon, and a Digital Asset Links file tying that domain to the Android app.
-// Since 1.0.4 the app's MWA identity is https://redwing-381.github.io, which serves the same
-// files; this server serves them too, for 1.0.3 and as a fallback.
+// The app's MWA identity is this server (1.0.4 and 1.0.5 used https://redwing-381.github.io,
+// whose content type Phantom's verifier rejects). assetlinks.json must be sent as exactly
+// "application/json" (see server.ts).
 import { readFileSync } from 'node:fs'
 
 export const ANDROID_PACKAGE = 'com.redwing381.exitalarm'

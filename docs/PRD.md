@@ -133,7 +133,7 @@ GET  /v1/wallet/tokens           → { tokens: WalletToken[] }                 (
 GET  /v1/discover/popular        → { tokens: TokenPick[] }                   (auth; top 20 Solana meme coins by market cap, CoinGecko /coins/markets + /coins/list; added 2026-12-13)
 GET  /v1/discover/search?q=      → { tokens: TokenPick[] }                   (auth; 2–64 chars; GeckoTerminal /onchain/search/pools, tokens listed on CoinGecko first, max 10; added 2026-12-13)
 GET  /, /icon.png, /.well-known/assetlinks.json   (public; home page, icon and Digital Asset Links; added 2026-12-12)
-     Since 1.0.4 the MWA identity uri is https://redwing-381.github.io (repo redwing-381/redwing-381.github.io serves the same three files). The app asks POST /v1/auth/siws/challenge for { domain } = that host; the server signs in only for hosts in SIWS_DOMAINS (default: the Railway host, redwing-381.github.io).
+     The MWA identity uri is this server (1.0.4–1.0.5 used https://redwing-381.github.io; reverted in 1.0.6 because GitHub Pages sends "application/json; charset=utf-8", which Solana Mobile's asset-links verifier in Phantom rejects). assetlinks.json is served as exactly "application/json". The app asks POST /v1/auth/siws/challenge for { domain } = the identity's host; the server signs in only for hosts in SIWS_DOMAINS (default: the Railway host, redwing-381.github.io).
 GET  /v1/demo/scenarios         → { scenarios: { id, title, summary, mint, pool, from, to }[] }
 POST /v1/demo/replay            { scenarioId } → { runId }                  (auth)
 GET  /v1/demo/runs/:id          → { status, events, processed, incidents }  (auth)
